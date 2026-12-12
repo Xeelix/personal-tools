@@ -6,7 +6,7 @@ const options = { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore
 const git = (...args) => execFileSync('git', args, options);
 const records = (output) => output.split('\0').filter(Boolean);
 
-const privateDirectory = /^(?:\.obsidian|\.local|\.agents|\.unslop-anything|node_modules|dist|sandbox2|(?:.+[-_ ])?vaults?|vault[-_ ].+|\.(?:vault|vaults)|\.?(?:backups?|secrets?))$/i;
+const privateDirectory = /^(?:\.obsidian|\.local|\.agents|node_modules|dist|sandbox2|(?:.+[-_ ])?vaults?|vault[-_ ].+|\.(?:vault|vaults)|\.?(?:backups?|secrets?))$/i;
 const ledgerFile = /\.(?:beancount(?:\.md)?|bean)$/i;
 const secretFile = /^(?:\.env(?:\..*)?|\.npmrc|\.netrc|\.git-credentials|id_(?:rsa|dsa|ecdsa|ed25519)|(?:credentials?|secrets?)\.(?:json|ya?ml|toml|ini))$|\.(?:pem|key|p12|pfx|kdbx)$/i;
 const backupFile = /(?:~|\.(?:bak|backup|old|orig|sw[op]|zip|tar|tgz|tar\.(?:gz|bz2|xz|zst)|7z|rar))$/i;

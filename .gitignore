@@ -12,7 +12,6 @@ dist/
 [Vv][Aa][Uu][Ll][Tt][ _-]*/
 sandbox2/
 /.local/
-/.unslop-anything/
 /.agents/
 /skills-lock.json
 .obsidian/
