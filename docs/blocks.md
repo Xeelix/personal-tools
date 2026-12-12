@@ -1,0 +1,78 @@
+**English** · [Русский](ru/blocks.md) · [Home](../README.md)
+
+# Dashboards and widgets
+
+Paste the whole example into a regular note and open Reading view. Enable the modules you use and set up a book for Finance. Keep widgets out of `*.beancount.md` files.
+
+````markdown
+```personal-tools
+view: navigation
+```
+
+## Today
+
+```habit
+view: today
+```
+
+## This month
+
+```finance
+view: cash-flow
+period: month
+```
+
+## Links
+
+- [[Weekly plan]]
+- [[Projects]]
+````
+
+**PT** opens the [configured home page](installation.md). A new page starts with enabled modules only. Navigation buttons refresh after a reload; edit the blocks yourself. Example links do not create notes. `[[Plan]]` opens a note, while `![[Plan#Today]]` embeds a section.
+
+## Finance
+
+An empty block opens the full dashboard, including transaction entry:
+
+```finance
+```
+
+Any option turns it into a read-only widget:
+
+```finance
+view: history
+period: month
+limit: 3
+compact: false
+```
+
+Use each key once, one per line.
+
+- `view`: `overview` (default summary), `net-worth`, `accounts` (balances), `cash-flow` (income, expenses and net), `expenses` or `history` (recent transactions).
+- `period`: `month` to date, `week` since Monday, or a month such as `2025-01`. Future months are unavailable. Net worth and balances always use today.
+- `limit`: `1` to `100`, default `5`. Limits account and transaction lists, not totals.
+- `compact`: `true` by default. Set `false` for more space.
+
+## Habits
+
+An empty block shows the calendar. Checking a habit updates its actual record.
+
+```habit
+```
+
+`view: today` shows a day/week switch. Use `day` or `week` for a fixed view. The `habit` filter matches exact names:
+
+```habit
+view: week
+habit: Reading, Walk
+```
+
+Omit `view` to show cards:
+
+```habit
+habit: Reading, Walk
+weeks: 8
+color: #56876B
+```
+
+`weeks` accepts `1` to `520`. `year: this` or `year: 2025` takes precedence. `color` is a fallback. `folder` selects the data root, not the page path. If you see code, check Reading view, the fence name and the module. For an empty list, check the folder and exact names.

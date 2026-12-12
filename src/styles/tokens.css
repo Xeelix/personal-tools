@@ -1,0 +1,4 @@
+/* Shared control sizing, scoped to Personal Tools. */
+:where(.finance-widget, .finance-dashboard, .finance-ledger-editor, .hg-date-modal) {
+  --pt-touch-size: 44px;
+}

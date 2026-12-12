@@ -1,0 +1,306 @@
+/* Last seven days */
+.hg-recent {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.hg-day {
+  border-radius: 10px;
+  padding: 6px 0 7px;
+  text-align: center;
+  background: var(--hg-off);
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.1s ease, background-color 0.15s ease;
+}
+
+.hg-day:active {
+  transform: scale(0.94);
+}
+
+.hg-day-dow {
+  font-size: 0.7em;
+  color: var(--text-muted);
+}
+
+.hg-day-mark {
+  font-size: 0.95em;
+  font-weight: 650;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.hg-day.is-on {
+  background: var(--hg-on);
+}
+
+.hg-day.is-on .hg-day-dow,
+.hg-day.is-on .hg-day-mark {
+  color: #fff;
+}
+
+.hg-day.is-partial {
+  background: color-mix(in srgb, var(--hg-on) 30%, var(--hg-off));
+}
+
+.hg-day.is-partial .hg-day-mark {
+  color: var(--text-normal);
+}
+
+.hg-day.is-today {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--hg-on) 70%, transparent);
+}
+
+/* Year, month and week switch */
+.hg-barright {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hg-tabs {
+  display: flex;
+  background: var(--background-secondary);
+  border-radius: 8px;
+  padding: 2px;
+  font-size: 0.78em;
+}
+
+.hg-tab {
+  padding: 3px 10px;
+  border-radius: 6px;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.hg-tab.is-on {
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  cursor: default;
+}
+
+/* Month calendar */
+.hg-cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.hg-cal-head {
+  text-align: center;
+  font-size: 0.75em;
+  color: var(--text-faint);
+  padding-bottom: 2px;
+}
+
+.hg-cal-cell {
+  position: relative;
+  aspect-ratio: 1 / 0.82;
+  border-radius: 10px;
+  background: var(--hg-off);
+  padding: 5px 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  min-height: 40px;
+}
+
+.hg-cal-num {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  font-size: 0.72em;
+  line-height: 16px;
+  padding: 0 4px;
+  border-radius: 5px;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--background-primary) 75%, transparent);
+}
+
+.hg-cal-val {
+  position: relative;
+  z-index: 1;
+  text-align: right;
+  font-size: 0.85em;
+  font-weight: 650;
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.hg-cal-cell.is-on {
+  background: var(--hg-on);
+}
+
+.hg-cal-cell.is-on .hg-cal-val {
+  color: #fff;
+}
+
+.hg-cal-cell.is-on .hg-cal-num {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.hg-cal-cell.is-partial::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--hg-ratio, 50%);
+  background: color-mix(in srgb, var(--hg-on) 45%, transparent);
+}
+
+.hg-cal-cell.is-rest {
+  background: color-mix(in srgb, var(--hg-on) 28%, transparent);
+}
+
+.hg-cal-cell.is-outside {
+  background: transparent;
+}
+
+.hg-cal-cell.is-outside .hg-cal-num {
+  color: var(--text-faint);
+  opacity: 0.5;
+  background: none;
+}
+
+.hg-cal-cell.is-future {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--background-modifier-border);
+}
+
+.hg-cal-cell.is-future .hg-cal-num {
+  background: none;
+}
+
+.hg-cal-cell.is-today {
+  box-shadow: 0 0 0 2px var(--background-primary), 0 0 0 3.5px color-mix(in srgb, var(--hg-on) 70%, transparent);
+}
+
+.hg-cal-cell.is-clickable {
+  cursor: pointer;
+}
+
+.hg-cal-cell.is-clickable:hover {
+  filter: brightness(0.97);
+}
+
+/* Weekly strip */
+.hg-wrows {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.hg-wrow {
+  display: grid;
+  grid-template-columns: 56px 1fr 84px;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.88em;
+  border-radius: 8px;
+}
+
+.hg-wrow.is-clickable {
+  cursor: pointer;
+}
+
+.hg-wrow-day {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.hg-wrow-dow {
+  color: var(--text-normal);
+  font-weight: 650;
+}
+
+.hg-wrow.is-today .hg-wrow-day {
+  color: var(--hg-on);
+}
+
+.hg-wrow-track {
+  position: relative;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--hg-off);
+  overflow: hidden;
+}
+
+.hg-wrow-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--hg-on) 45%, transparent);
+}
+
+.hg-wrow-fill.is-on {
+  background: var(--hg-on);
+}
+
+.hg-wrow-goal {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  border-left: 1.5px dashed color-mix(in srgb, var(--hg-on) 80%, transparent);
+}
+
+.hg-wrow-val {
+  text-align: right;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hg-wrow.is-future {
+  opacity: 0.45;
+}
+
+@media (max-width: 480px) {
+  .hg-barright .hg-yearsum {
+    display: none;
+  }
+}
+
+/* Underline weeks meeting the measured habit goal */
+.hg-card.is-measure .hg-grid {
+  padding-bottom: 6px;
+  align-items: flex-start;
+}
+
+.hg-card.is-measure .hg-col.is-week-done {
+  position: relative;
+}
+
+.hg-card.is-measure .hg-col.is-week-done::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--hg-on);
+}
+
+/* Weekly view in the card header */
+.hg-weektop { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 8px; }
+.hg-weektop .hg-yearnav { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.hg-weektitle { font-size: 0.95em; font-weight: 600; white-space: nowrap; }
+.hg-weektop .hg-yearsum { white-space: nowrap; color: var(--text-muted); font-size: 0.85em; }
+.hg-mgoal.is-inherited { color: var(--text-muted); }
+
+/* Calendar navigation */
+.hg-year, .hg-weektitle { font-size: 1em; font-weight: 650; }
+.hg-year-wide { min-width: 9.5em; text-align: center; white-space: nowrap; }
+.hg-thisyear.is-ghost { visibility: hidden; pointer-events: none; }
+.hg-fold-toggle { cursor: pointer; user-select: none; margin-right: 6px; color: var(--text-muted); }
+.hg-months.is-folded .hg-mrow, .hg-months.is-folded .hg-empty { display: none; }

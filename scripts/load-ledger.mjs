@@ -1,0 +1,24 @@
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { compileFunction } from "node:vm";
+import { build } from "esbuild";
+
+// Node entry point for local tools that exercise the same engine as the plugin.
+const root = new URL("../", import.meta.url);
+export async function loadLedger() {
+  const compiled = await build({
+    absWorkingDir: fileURLToPath(root),
+    stdin: {
+      contents: 'export * from "./src/modules/finance/ledger.ts"; export * from "./src/modules/finance/rates.ts"; export { formatEstimate } from "./src/modules/finance/market-prices.ts"; export { periodStart, monthReportRange, quickReportRange } from "./src/modules/finance/report-period.ts"; export { directoryTree } from "./src/modules/finance/directory-tree.ts";',
+      resolveDir: fileURLToPath(root),
+    },
+    bundle: true,
+    write: false,
+    format: "cjs",
+    define: { "import.meta.url": '""' },
+  });
+  const module = { exports: {} };
+  compileFunction(compiled.outputFiles[0].text, ["module"], { filename: "ledger.cjs" })(module);
+  module.exports.initializeEngine(await readFile(new URL("node_modules/@rustledger/wasm/rustledger_wasm_bg.wasm", root)));
+  return module.exports;
+}

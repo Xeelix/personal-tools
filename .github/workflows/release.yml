@@ -1,0 +1,116 @@
+name: Prerelease
+
+on:
+  push:
+    tags: ['0.[0-9]+.[0-9]+']
+
+permissions: {}
+
+concurrency:
+  group: prerelease-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.preflight.outputs.commit }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check publication paths and release metadata
+        id: preflight
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          node scripts/check-publication.mjs
+          python3 scripts/prepare-release.py check "$RELEASE_TAG"
+          commit=$(git rev-parse HEAD)
+          printf 'commit=%s\n' "$commit" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+      - run: npm test
+      - run: npm run package
+      - run: node --test tests/package.test.mjs
+      - name: Verify ZIP and stage release assets
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: python3 scripts/prepare-release.py stage "$RELEASE_TAG"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: prerelease-assets
+          path: dist/release-assets/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: prerelease-assets
+          path: release-assets
+      - name: Verify assets and create prerelease
+        shell: bash
+        working-directory: release-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GH_PROMPT_DISABLED: '1'
+          RELEASE_TAG: ${{ github.ref_name }}
+          EXPECTED_COMMIT: ${{ needs.prepare.outputs.commit }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^0\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ || ! "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            echo 'Invalid release tag or missing build commit.' >&2
+            exit 1
+          fi
+
+          assets=(THIRD-PARTY-NOTICES.txt main.js manifest.json "personal-tools-$RELEASE_TAG.zip" styles.css)
+          shopt -s dotglob nullglob
+          entries=(*)
+          if [[ ${#entries[@]} -ne 6 ]]; then
+            echo 'Unexpected artifact contents.' >&2
+            exit 1
+          fi
+          for file in "${assets[@]}" SHA256SUMS; do
+            if [[ ! -f "$file" || -L "$file" || ! -s "$file" ]]; then
+              echo 'Missing, empty, or non-regular release asset.' >&2
+              exit 1
+            fi
+          done
+          sha256sum -- "${assets[@]}" | diff - SHA256SUMS
+
+          existing=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq -- "$RELEASE_TAG" <<< "$existing"; then
+            echo 'A release or draft already exists for this tag.' >&2
+            exit 1
+          fi
+
+          # The remote tag must still resolve to the commit that was built.
+          target=$(gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG" --jq '.object | [.type, .sha] | @tsv')
+          for _ in {1..8}; do
+            read -r type sha <<< "$target"
+            if [[ "$type" != tag || ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+              break
+            fi
+            target=$(gh api "repos/$GH_REPO/git/tags/$sha" --jq '.object | [.type, .sha] | @tsv')
+          done
+          read -r type sha <<< "$target"
+          if [[ "$type" != commit || "$sha" != "$EXPECTED_COMMIT" ]]; then
+            echo 'Remote tag does not point to the verified build commit.' >&2
+            exit 1
+          fi
+
+          gh release create "$RELEASE_TAG" --repo "$GH_REPO" --verify-tag --prerelease \
+            --title "$RELEASE_TAG" --notes 'Automated prerelease.' "${assets[@]}" SHA256SUMS

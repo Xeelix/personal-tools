@@ -1,0 +1,97 @@
+/* Activity list */
+.hg-items { margin: 6px 0 2px; padding: 6px 10px; border-radius: 8px; background: var(--background-secondary); font-size: 0.82em; }
+.hg-items-row { display: flex; gap: 8px; padding: 2px 0; }
+.hg-items-day { color: var(--text-muted); flex: none; min-width: 5.2em; font-variant-numeric: tabular-nums; }
+.hg-items-list { color: var(--text-normal); }
+
+/* Timed challenge */
+.hg-chal-prog { margin: 10px 0 4px; }
+.hg-chal-track { height: 8px; border-radius: 4px; background: var(--background-secondary); overflow: hidden; }
+.hg-chal-fill { height: 100%; border-radius: 4px; background: var(--hg-on, var(--interactive-accent)); }
+.hg-chal-dates { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 0.76em; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.hg-chal-today { color: var(--text-normal); font-weight: 600; }
+.hg-chal-banner { margin: 10px 0 4px; padding: 10px 12px; border-radius: 10px; background: var(--background-secondary); }
+.hg-chal-banner-t { font-weight: 650; margin-bottom: 8px; }
+.hg-chal-banner-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.hg-chal-banner-btns button { font-size: 0.85em; }
+
+/* Challenge calendar */
+.hg-chal-cal { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.hg-chal-row { display: grid; grid-template-columns: 3em repeat(7, 1fr); gap: 6px; align-items: stretch; }
+.hg-chal-wk { font-size: 0.72em; color: var(--text-faint); display: flex; align-items: center; font-variant-numeric: tabular-nums; }
+.hg-chal-dow { text-align: center; font-size: 0.78em; color: var(--text-muted); }
+.hg-chal-cell { position: relative; min-height: 44px; border-radius: 8px; background: color-mix(in srgb, var(--text-normal) 9%, transparent);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
+.hg-chal-cell.is-outside { visibility: hidden; }
+.hg-chal-cell.is-future { background: transparent; box-shadow: inset 0 0 0 1px var(--background-modifier-border); color: var(--text-faint); }
+.hg-chal-cell.is-on { background: var(--hg-on, var(--interactive-accent)); color: #fff; }
+.hg-chal-cell.is-today { box-shadow: 0 0 0 2px var(--background-primary), 0 0 0 4px var(--hg-on, var(--interactive-accent)); }
+.hg-chal-cell.is-edge .hg-chal-n { font-weight: 700; }
+.hg-chal-cell.is-clickable { cursor: pointer; }
+.hg-chal-num { font-size: 1.02em; font-weight: 650; font-variant-numeric: tabular-nums; }
+.hg-chal-n { font-size: 0.66em; opacity: 0.7; }
+/* Activity log */
+.hg-itemlog { margin: 12px 0 4px; }
+.hg-itemlog-title { font-weight: 650; margin-bottom: 6px; }
+.hg-itemlog-row { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid var(--background-modifier-border); align-items: flex-start; }
+.hg-itemlog-row.is-today .hg-itemlog-day { color: var(--hg-on, var(--interactive-accent)); font-weight: 650; }
+.hg-itemlog-day { flex: none; min-width: 5.4em; color: var(--text-muted); font-variant-numeric: tabular-nums; font-size: 0.9em; padding-top: 2px; }
+.hg-itemlog-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.hg-itemlog-chip { padding: 2px 10px; border-radius: 999px; font-size: 0.9em;
+  background: color-mix(in srgb, var(--hg-on, var(--interactive-accent)) 16%, transparent); }
+.hg-itemlog-more summary { cursor: pointer; color: var(--text-muted); font-size: 0.85em; padding: 8px 0 2px; }
+
+/* Activities in month and week cells */
+.hg-cal-cell.has-items { min-height: 64px; align-items: flex-start; justify-content: flex-start; padding: 4px 4px 3px; }
+.hg-cal-items { display: flex; flex-direction: column; gap: 1px; width: 100%; margin-top: 2px; text-align: left; }
+.hg-cal-item { font-size: 0.68em; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hg-cal-more { font-size: 0.66em; opacity: 0.75; font-weight: 650; }
+.hg-itemlog-none { color: var(--text-faint); }
+.hg-cal-cell.has-items { aspect-ratio: auto; justify-content: flex-start; gap: 2px; }
+.hg-cal-cell.is-on .hg-cal-item, .hg-cal-cell.is-on .hg-cal-more { color: #fff; }
+/* Calendar dots and day details */
+.hg-cal-cell.has-items { aspect-ratio: 1 / 0.82; justify-content: space-between; }
+.hg-cal-dot { align-self: flex-end; width: 6px; height: 6px; border-radius: 50%; background: var(--hg-on, var(--interactive-accent)); margin: 0 2px 2px 0; }
+.hg-cal-cell.is-selected { box-shadow: 0 0 0 2px var(--text-normal); }
+.hg-daydetail { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--background-secondary); }
+.hg-daydetail-title { font-weight: 650; margin-bottom: 8px; }
+.hg-daydetail-hint { margin-top: 8px; font-size: 0.78em; color: var(--text-muted); }
+
+/* Upcoming challenge cells */
+.hg-cell.is-planned { background: var(--hg-off); visibility: visible; }
+.hg-chal-scroll .hg-col:not(.hg-labels) { max-width: 26px; }
+
+/* Fixed challenge grid spacing */
+.hg-cal-cell.has-items { aspect-ratio: auto; min-height: 64px; justify-content: flex-start; gap: 2px; }
+.hg-chal-scroll .hg-grid { width: max-content; min-width: 0; justify-content: flex-start; gap: 5px; }
+.hg-chal-scroll .hg-col:not(.hg-labels) { flex: 0 0 22px; width: 22px; min-width: 22px; max-width: 22px; }
+.hg-chal-scroll .hg-labels { flex: 0 0 auto; margin-right: 4px; }
+.hg-chal-scroll .hg-col { gap: 5px; }
+.hg-chal-scroll .hg-cell { width: 22px; height: 22px; aspect-ratio: auto; border-radius: 5px; }
+.hg-chal-scroll .hg-daylabel { height: 22px; min-height: 22px; line-height: 22px; }
+.hg-chal-scroll .hg-month { white-space: nowrap; overflow: visible; }
+.hg-chal-scroll .hg-daylabel { flex: none; width: 1.4em; }
+.hg-day.is-locked { opacity: 0.35; cursor: default; pointer-events: none; }
+
+/* Challenge progress ring */
+.hg-cside.hg-cside-ring { flex-direction: row; align-items: center; justify-content: flex-start; gap: 16px; padding-left: 18px; margin-left: 14px; }
+.hg-ring { position: relative; width: 84px; height: 84px; flex: none; }
+.hg-ring svg { display: block; }
+.hg-ring circle { fill: none; stroke-width: 8; }
+.hg-ring-bg { stroke: color-mix(in srgb, var(--text-normal) 9%, transparent); }
+.hg-ring-fg { stroke: var(--hg-on, var(--interactive-accent)); stroke-linecap: round; }
+.hg-ring-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.hg-ring-mid b { font-size: 1.35em; font-weight: 700; color: var(--hg-on, var(--interactive-accent)); }
+.hg-ring-mid span { font-size: 0.7em; color: var(--text-muted); }
+.hg-cinfo { display: flex; flex-direction: column; gap: 6px; font-size: 0.82em; color: var(--text-muted); line-height: 1.4; min-width: 0; }
+
+.hg-cinfo-b { font-variant-numeric: tabular-nums; }
+
+/* Challenge grid sizes by duration */
+.hg-cbody .hg-scroll.hg-cg.hg-cg-half { --hg-cell: var(--cc, 22px); --hg-gap: var(--cgap, 5px); }
+.hg-cbody .hg-scroll.hg-cg.hg-cg-half .hg-col:not(.hg-labels) { flex: 0 0 var(--cc, 22px); width: var(--cc, 22px); min-width: var(--cc, 22px); max-width: var(--cc, 22px); }
+.hg-cbody .hg-scroll.hg-cg.hg-cg-half .hg-cell { width: var(--cc, 22px); height: var(--cc, 22px); aspect-ratio: auto; border-radius: max(3px, calc(var(--cc, 22px) / 4.5)); }
+.hg-cbody .hg-scroll.hg-cg.hg-cg-half .hg-daylabel { height: var(--cc, 22px); min-height: var(--cc, 22px); line-height: var(--cc, 22px); }
+.hg-cbody .hg-scroll.hg-cg.hg-cg-half .hg-grid, .hg-cbody .hg-scroll.hg-cg.hg-cg-half .hg-col { gap: var(--cgap, 5px); }
+
+.hg-rbar { display: flex; align-items: center; gap: 6px; }

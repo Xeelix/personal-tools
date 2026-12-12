@@ -1,0 +1,69 @@
+/* Partial progress fills the cell from the bottom */
+.hg-card.is-measure .hg-cell.is-partial {
+  background: linear-gradient(to top,
+    color-mix(in srgb, var(--hg-on) 70%, transparent) var(--hg-ratio, 50%),
+    var(--hg-off) var(--hg-ratio, 50%));
+}
+
+.hg-card.is-measure .hg-day.is-partial {
+  background: linear-gradient(to top,
+    color-mix(in srgb, var(--hg-on) 45%, transparent) var(--hg-ratio, 50%),
+    var(--hg-off) var(--hg-ratio, 50%));
+}
+
+/* Weekly progress bar */
+.hg-weekbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -4px 0 14px;
+  font-size: 0.82em;
+}
+
+.hg-weekbar-label {
+  color: var(--text-muted);
+}
+
+.hg-weekbar-track {
+  flex: 1;
+  display: flex;
+  gap: 3px;
+  height: 8px;
+}
+
+.hg-weekbar-seg {
+  flex: 1;
+  border-radius: 4px;
+  background: var(--hg-off);
+}
+
+.hg-weekbar-seg.is-on {
+  background: var(--hg-on);
+}
+
+.hg-weekbar-count {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  min-width: 48px;
+  text-align: right;
+}
+
+.hg-weekbar.is-done .hg-weekbar-count {
+  color: var(--hg-on);
+}
+
+/* Weeks meeting the monthly goal */
+.hg-months.has-weeks .hg-mrow {
+  grid-template-columns: 40px 76px 64px 56px 96px 1fr;
+}
+
+.hg-mweeks {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+  .hg-months.has-weeks .hg-mrow {
+    grid-template-columns: 32px 60px 52px 44px 80px 1fr;
+  }
+}

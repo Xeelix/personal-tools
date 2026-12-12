@@ -1,0 +1,301 @@
+.finance-dashboard {
+  margin-inline: auto;
+  container-type: inline-size;
+}
+
+.finance-dashboard h1,
+.finance-dashboard h2 {
+  margin: 0;
+  line-height: var(--line-height-tight);
+}
+
+.finance-dashboard h1 {
+  font-size: var(--h1-size);
+}
+
+.finance-dashboard h2 {
+  font-size: var(--font-ui-large);
+}
+
+.finance-header,
+.finance-section-header,
+.finance-actions,
+.finance-ledger-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--size-2-3);
+}
+
+.finance-header,
+.finance-section-header,
+.finance-ledger-toolbar {
+  justify-content: space-between;
+}
+
+.finance-section,
+.finance-form {
+  margin-block-start: var(--size-4-6);
+}
+
+.finance-form {
+  min-width: 0;
+  padding: var(--size-4-4);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.finance-home-empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--size-4-3);
+  padding-block: var(--size-4-3) var(--size-4-6);
+}
+
+.finance-first-account {
+  min-block-size: 44px;
+}
+
+.finance-action-icon,
+.finance-tab-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  --icon-size: var(--icon-s);
+}
+
+.finance-tab-panel {
+  padding-block-start: var(--size-4-4);
+}
+
+.finance-display-currency {
+  position: relative;
+  font-size: var(--font-ui-small);
+}
+
+.finance-display-currency > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.finance-display-currency > summary::-webkit-details-marker { display: none; }
+
+.finance-currency-picker {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: 0;
+  inline-size: min(17rem, 85cqi);
+  margin-block-start: var(--size-2-2);
+  padding: var(--size-4-2);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+}
+
+.finance-currency-picker input {
+  inline-size: 100%;
+}
+
+.finance-currency-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.25em), 1fr));
+  gap: var(--size-2-1);
+  max-block-size: 13rem;
+  overflow-y: auto;
+  margin-block-start: var(--size-2-2);
+}
+
+.finance-dashboard .finance-currency-option {
+  min-block-size: 34px;
+  padding-inline: var(--size-2-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.finance-home-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--size-2-3);
+  margin-block: var(--size-2-2);
+  font-size: clamp(1.1rem, 4.5cqi, 1.75rem);
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+.finance-home-capital .finance-home-total {
+  font-size: clamp(1.85rem, 7cqi, 3rem);
+}
+
+.finance-home-total .finance-unit {
+  margin: 0;
+}
+
+.finance-home-rate-note {
+  margin-block-start: var(--size-2-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+}
+
+.finance-home-expenses,
+.finance-accounts {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.finance-accounts > li {
+  border-block-start: var(--border-width) solid var(--background-modifier-border);
+}
+
+.finance-dashboard button.finance-home-expense {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+  grid-template-areas: "title amount" "meta amount";
+  align-content: center;
+  text-align: start;
+  column-gap: var(--finance-space-2);
+  inline-size: 100%;
+  min-block-size: var(--finance-hit);
+  block-size: auto;
+  padding: var(--finance-space-2);
+  border-radius: var(--finance-radius);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.finance-home-expense-title {
+  grid-area: title;
+  font-weight: var(--font-medium);
+}
+
+.finance-home-expense-meta {
+  grid-area: meta;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.finance-home-expense-amounts {
+  grid-area: amount;
+  min-inline-size: 0;
+  text-align: end;
+}
+
+.finance-home-expense-amount {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-medium);
+  max-inline-size: 11em;
+}
+
+.finance-accounts > li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--size-4-2);
+  min-width: 0;
+  padding-block: var(--size-2-2);
+}
+
+.finance-book-tools {
+  border-block-start: var(--border-width) solid var(--background-modifier-border);
+  padding-block-start: var(--size-2-2);
+}
+
+.finance-book-tools button {
+  block-size: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.finance-dashboard :is(button, summary, select, .finance-tab-panel):focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.is-mobile .finance-dashboard :is(
+  button.finance-tab, button.finance-quick-expense, button.finance-quiet,
+  button.finance-account-link, .finance-display-currency summary, .finance-book-tools summary
+) {
+  min-block-size: 48px;
+  block-size: auto;
+}
+
+.finance-account-name,
+.finance-muted,
+.finance-editor-status {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.finance-account-name {
+  overflow-wrap: anywhere;
+}
+
+.finance-account-amounts {
+  display: grid;
+  min-inline-size: 0;
+  text-align: end;
+}
+
+.finance-balance {
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.finance-unit {
+  margin-inline-start: var(--size-2-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-normal);
+}
+
+.finance-form .setting-item {
+  flex-wrap: wrap;
+  gap: var(--size-2-2);
+}
+
+.finance-form :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.finance-form-feedback {
+  margin-block-start: var(--size-2-2);
+  color: var(--text-error);
+}
+
+.finance-form-feedback:empty {
+  display: none;
+}
+
+.finance-footer summary {
+  cursor: pointer;
+  padding-block: var(--size-2-2);
+}
+
+.finance-dashboard button.finance-quiet {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.finance-dashboard button.finance-quiet:hover,
+.finance-dashboard button.finance-quiet:focus-visible {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.finance-footer {
+  margin-block-start: var(--size-4-6);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}

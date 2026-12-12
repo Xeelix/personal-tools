@@ -1,0 +1,5 @@
+.personal-tools-module-status {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin: .5em 0 1em;
+}

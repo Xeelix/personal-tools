@@ -1,0 +1,104 @@
+.finance-widget {
+  --finance-widget-gap: 0.7rem;
+  display: grid;
+  gap: var(--finance-widget-gap);
+  min-width: 0;
+  padding: 0.75rem;
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  overflow-wrap: anywhere;
+}
+
+.finance-widget.is-compact {
+  --finance-widget-gap: 0.35rem;
+  padding: 0.55rem 0.65rem;
+  font-size: var(--font-ui-small);
+}
+
+.finance-widget h3,
+.finance-widget h4 {
+  margin: 0;
+}
+
+.finance-widget h4:not(:first-child) {
+  margin-top: var(--finance-widget-gap);
+}
+
+.finance-widget-body {
+  display: grid;
+  gap: var(--finance-widget-gap);
+  min-width: 0;
+  justify-items: stretch;
+}
+
+.finance-widget-note {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.finance-widget-note[role="alert"] {
+  color: var(--text-error);
+}
+
+.finance-widget-metrics {
+  display: grid;
+  gap: var(--finance-widget-gap) 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+}
+
+.finance-widget-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.3em;
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.finance-widget-unit {
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+
+.finance-widget .finance-amount-positive { color: var(--text-success); }
+.finance-widget .finance-amount-negative { color: var(--text-error); }
+
+.finance-widget ul.finance-widget-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.finance-widget-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: var(--finance-widget-gap) 0;
+  border-top: var(--border-width) solid var(--background-modifier-border);
+}
+
+.finance-widget-balances {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.finance-widget-footer {
+  display: grid;
+  justify-items: start;
+}
+
+.finance-widget-body > button {
+  justify-self: start;
+}
+
+.finance-widget button {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: var(--input-height);
+}
+
+.is-mobile .finance-widget button {
+  min-height: max(var(--pt-touch-size), var(--input-height));
+}

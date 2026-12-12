@@ -1,0 +1,75 @@
+node_modules
+dist/
+.DS_Store
+*.tsbuildinfo
+
+# Local vaults and editable finance data.
+.[Vv][Aa][Uu][Ll][Tt]/
+[Vv][Aa][Uu][Ll][Tt]/
+[Vv][Aa][Uu][Ll][Tt][Ss]/
+*[ _-][Vv][Aa][Uu][Ll][Tt]/
+*[ _-][Vv][Aa][Uu][Ll][Tt][Ss]/
+[Vv][Aa][Uu][Ll][Tt][ _-]*/
+sandbox2/
+/.local/
+/.unslop-anything/
+/.agents/
+/skills-lock.json
+.obsidian/
+*.[Bb][Ee][Aa][Nn][Cc][Oo][Uu][Nn][Tt]
+*.[Bb][Ee][Aa][Nn][Cc][Oo][Uu][Nn][Tt].[Mm][Dd]
+*.[Bb][Ee][Aa][Nn]
+!/tests/fixtures/**/*.[Bb][Ee][Aa][Nn][Cc][Oo][Uu][Nn][Tt]
+!/tests/fixtures/**/*.[Bb][Ee][Aa][Nn][Cc][Oo][Uu][Nn][Tt].[Mm][Dd]
+!/tests/fixtures/**/*.[Bb][Ee][Aa][Nn]
+
+# Local credentials; only credential-free templates belong in Git.
+.env
+.env.*
+!.env.example
+.npmrc
+.netrc
+.git-credentials
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+secrets/
+secret/
+.secrets/
+credentials.json
+credentials.yaml
+credentials.yml
+credentials.toml
+credentials.ini
+secrets.json
+secrets.yaml
+secrets.yml
+secrets.toml
+secrets.ini
+*.pem
+*.key
+*.p12
+*.pfx
+*.kdbx
+
+# Backups and local archives.
+backup/
+backups/
+.backups/
+*~
+*.bak
+*.backup
+*.old
+*.orig
+*.swp
+*.swo
+*.zip
+*.tar
+*.tgz
+*.tar.gz
+*.tar.bz2
+*.tar.xz
+*.tar.zst
+*.7z
+*.rar
