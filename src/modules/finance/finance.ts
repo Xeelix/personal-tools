@@ -5,26 +5,26 @@ import {
   Plugin,
   TFile, TFolder,
 } from "obsidian";
-import { paths as bookFilePaths, bookPaths, bookPathsList, resolveBookPaths, type ActiveBookPaths, type Book, type DirectoryEdit } from "./book";
-import { openDashboardNote } from "../../navigation";
-import { t } from "../../i18n";
-import { FinanceWidget } from "./widget";
-import { Dashboard, FinanceDashboardBlock, viewType } from "./dashboard";
-import { BookWrites, BookWriteConflict } from "./book-writes";
-import type { BookSnapshot, Entry, InvestmentValuationInput } from "./ledger";
-import { JournalSave, type Row } from "./journal-save";
-import { OperationInput } from "./operation-input";
-import { FinanceFormModal } from "./finance-modal";
-import { registerBeancountEditor, type LedgerEditor } from "./editor-entry";
-import { canCreateBook, createBook } from "./onboarding";
-import { localDate, type ReportPeriod } from "./report-period";
+import { paths as bookFilePaths, bookPaths, bookPathsList, resolveBookPaths, type ActiveBookPaths, type Book, type DirectoryEdit } from "./domain/book";
+import { openDashboardNote } from "../../core/navigation";
+import { t } from "../../core/i18n";
+import { FinanceWidget } from "./ui/widget";
+import { Dashboard, FinanceDashboardBlock, viewType } from "./ui/dashboard";
+import { BookWrites, BookWriteConflict } from "./storage/book-writes";
+import type { BookSnapshot, Entry, InvestmentValuationInput } from "./domain/ledger";
+import { JournalSave, type Row } from "./storage/journal-save";
+import { OperationInput } from "./ui/operation-input";
+import { FinanceFormModal } from "./ui/finance-modal";
+import { registerBeancountEditor, type LedgerEditor } from "./ui/editor/editor-entry";
+import { canCreateBook, createBook } from "./storage/onboarding";
+import { localDate, type ReportPeriod } from "./domain/report-period";
 
-import { cacheAge, fillHistory, fxUnits, isRate, latestRates, utcDay, type Rates } from "./rates";
+import { fillHistory, utcDay } from "./domain/rates";
 
-const ratesKey = "personal-tools-live-rates";
+import { LiveRates } from "./services/live-rates";
+
 const displayCurrencyKey = "personal-tools:display-currency";
 const displayPeriodKey = "personal-tools:display-period";
-const autoRatesKey = "personal-tools:auto-rates";
 const requestRates = async (url: string) => (await requestUrl({ url })).arrayBuffer;
 export interface LoadedBook {
   files: Book;
@@ -39,7 +39,11 @@ export interface FinanceSurface {
 }
 
 export class Finance {
-  constructor(private readonly plugin: Plugin, private readonly dashboardPath: () => string) {}
+  constructor(private readonly plugin: Plugin, private readonly dashboardPath: () => string) {
+    this.rates = new LiveRates(plugin.app, requestRates, () => this.unloaded, () => {
+      for (const view of this.surfaces) view.repaintRates();
+    });
+  }
 
   private readonly surfaces = new Set<FinanceSurface>();
 
@@ -67,7 +71,7 @@ export class Finance {
   private journalSave!: JournalSave;
   private input?: OperationInput;
   private openingInput = false;
-  private ratesRequest?: Promise<{ changed: boolean; received: number }>;
+  readonly rates: LiveRates;
   private ratesDialog?: FinanceFormModal;
   private calendarDay = "";
   private dayTimer?: ReturnType<typeof setTimeout>;
@@ -95,54 +99,6 @@ export class Finance {
 
   private refreshDisplayPreferences() {
     for (const view of this.surfaces) view.refreshDisplayPreferences();
-  }
-
-  cachedRates(): Rates {
-    return this.app.loadLocalStorage(ratesKey)?.rates ?? {};
-  }
-
-  get autoRates() {
-    return this.app.loadLocalStorage(autoRatesKey) !== "off";
-  }
-
-  setAutoRates(enabled: boolean) {
-    this.app.saveLocalStorage(autoRatesKey, enabled ? "on" : "off");
-    if (enabled) void this.refreshRates().catch(() => {});
-  }
-
-  async refreshRates() {
-    if (!this.autoRates) return false;
-    const cache = this.app.loadLocalStorage(ratesKey);
-    if (typeof cache?.checked === "number" && Date.now() - cache.checked < cacheAge) return false;
-    return (await this.requestCurrentRates()).changed;
-  }
-
-  async checkRates() {
-    return (await this.requestCurrentRates()).received;
-  }
-
-  private requestCurrentRates() {
-    const now = Date.now();
-    return this.ratesRequest ??= latestRates(requestRates, utcDay()).then(fresh => {
-      if (this.unloaded) return { changed: false, received: 0 };
-      const rates = { ...this.cachedRates() };
-      let changed = false;
-      for (const unit of fxUnits) {
-        const candidate = fresh[unit];
-        const prior = rates[unit];
-        if (isRate(candidate) && (!isRate(prior) || candidate.date >= prior.date)) {
-          changed ||= candidate.value !== prior?.value || candidate.date !== prior?.date;
-          rates[unit] = candidate;
-        }
-      }
-      const received = fxUnits.filter(unit => isRate(fresh[unit])).length;
-      const complete = received === fxUnits.length;
-      this.app.saveLocalStorage(ratesKey, { rates, checked: complete ? now : now - cacheAge + 5 * 60_000 });
-      if (changed) {
-        for (const view of this.surfaces) view.repaintRates();
-      }
-      return { changed, received };
-    }).finally(() => { this.ratesRequest = undefined; });
   }
 
   openRatesCompletion(trigger?: HTMLElement) {
@@ -187,14 +143,11 @@ export class Finance {
     }
   }
 
-  private engineRequest?: Promise<typeof import("./ledger")>;
+  private engineRequest?: Promise<typeof import("./domain/ledger")>;
 
   engine() {
     if (!this.engineRequest) {
-      this.engineRequest = import("./ledger").then(engine => {
-        engine.initializeEmbeddedEngine();
-        return engine;
-      }).catch((error) => {
+      this.engineRequest = import("./services/embedded-engine").then(({ loadEngine }) => loadEngine()).catch((error) => {
         this.engineRequest = undefined;
         throw error;
       });
@@ -228,9 +181,9 @@ export class Finance {
       const input = new OperationInput(this.app, {
         catalog, priceSource, initialAccount, initialKind, initialReason, engine, state,
         journal: this.journalSave,
-        cachedRates: () => this.cachedRates(),
+        cachedRates: () => this.rates.cachedRates(),
         dailyExchange: (from, to, date, rates) => this.loaded?.book.exchangePrice(from, to, date, rates),
-        refreshRates: () => this.refreshRates(),
+        refreshRates: () => this.rates.refreshRates(),
         previewReconciliation: async (rows, index) => {
           const { files } = await this.snapshot();
           checkJournalPath(bookPaths(files).journal);
@@ -256,7 +209,7 @@ export class Finance {
     }
   }
 
-  private commitText(files: Book, path: string, text: string, engine: typeof import("./ledger")) {
+  private commitText(files: Book, path: string, text: string, engine: typeof import("./domain/ledger")) {
     return this.writes.process(files, path, current => {
       if (current !== files[path]) throw Error(tf($ => $.commands.fileChangedBeforeSave));
       return text;
@@ -495,7 +448,7 @@ export class Finance {
       this.calendarDay = day;
       const views = this.surfaces;
       for (const view of views) view.updateLocalDay(day);
-      if (rollover && this.loaded && views.size) void this.refreshRates().catch(() => {});
+      if (rollover && this.loaded && views.size) void this.rates.refreshRates().catch(() => {});
     }
     return day;
   }

@@ -15,7 +15,7 @@ const fromZip = file => execFileSync("unzip", ["-p", archive, `${manifest.id}/${
 const main = fromZip("main.js").toString("utf8");
 const require = createRequire(import.meta.url);
 
-test("release runs embedded WASM offline", async () => {
+for (const streaming of [true, false]) test(`offline WASM: ${streaming ? "streaming" : "fallback"}`, async () => {
   const wasm = await readFile(new URL("node_modules/@rustledger/wasm/rustledger_wasm_bg.wasm", root));
   const views = new Map();
   let binaryReads = 0;
@@ -48,7 +48,21 @@ test("release runs embedded WASM offline", async () => {
     getLanguage: () => "en", addIcon: noop,
   };
   const module = { exports: {} };
-  let decodes = 0;
+  let compiles = 0;
+  let decoded = false;
+  const runtime = Object.create(WebAssembly);
+  runtime.instantiateStreaming = async (response, imports) => {
+    assert.ok(streaming);
+    if (++compiles === 1) throw Error("interrupted");
+    assert.ok(wasm.equals(Buffer.from(await response.clone().arrayBuffer())));
+    return WebAssembly.instantiateStreaming(response, imports);
+  };
+  runtime.instantiate = (bytes, imports) => {
+    assert.ok(!streaming);
+    compiles++;
+    assert.ok(wasm.equals(Buffer.from(bytes)));
+    return WebAssembly.instantiate(bytes, imports);
+  };
   runInNewContext(main, {
     module,
     require: id => {
@@ -57,24 +71,23 @@ test("release runs embedded WASM offline", async () => {
       assert.fail(`Unexpected runtime import: ${id}`);
     },
     window: {}, document: {}, setTimeout: noop, clearTimeout: noop, TextDecoder, TextEncoder, console,
-    atob: encoded => {
-      decodes++;
-      const decoded = atob(encoded);
-      assert.deepEqual(Buffer.from(decoded, "latin1"), wasm);
-      return decoded;
-    },
+    WebAssembly: runtime, Blob, Response, DecompressionStream: streaming ? DecompressionStream : undefined,
+    fetch: () => { binaryReads++; assert.fail("Unexpected fetch"); },
+    atob: encoded => { decoded = true; return atob(encoded); },
   }, { filename: "main.js" });
   const plugin = new module.exports.default();
   await plugin.onload();
   const { plugin: finance } = views.get("personal-tools-dashboard")({});
-  assert.equal(decodes, 0, "plugin startup must not decode WASM");
+  assert.equal(decoded, false);
+  assert.equal(compiles, 0);
+  if (streaming) await assert.rejects(finance.engine(), /interrupted/);
   const request = finance.engine();
   assert.equal(finance.engine(), request);
   const engine = await request;
   const rootBook = "2025-01-01 open Assets:Cash USD\n";
   assert.deepEqual(Array.from(engine.accountDescriptions(rootBook).keys()), ["Assets:Cash"]);
   assert.equal(binaryReads, 0, "WASM must be embedded");
-  assert.equal(decodes, 1);
+  assert.equal(compiles, streaming ? 2 : 1);
 });
 
 test("release ZIP contains only BRAT files with embedded licenses", async () => {
@@ -84,7 +97,7 @@ test("release ZIP contains only BRAT files with embedded licenses", async () => 
   ].map(file => `${manifest.id}/${file}`).sort());
   // Reconstitute the comment text to check the entire attribution, not just package names.
   const commentText = main.split(/\r?\n/).filter(line => line.startsWith("// ")).map(line => line.slice(3)).join("\n");
-  for (const file of ["LICENSE", "node_modules/@rustledger/wasm/LICENSE", "src/modules/habits/LICENSE", "node_modules/@codemirror/commands/LICENSE"]) {
+  for (const file of ["LICENSE", "node_modules/@rustledger/wasm/LICENSE", "node_modules/fflate/LICENSE", "src/modules/habits/LICENSE", "node_modules/@codemirror/commands/LICENSE"]) {
     assert.ok(commentText.includes((await readFile(new URL(file, root), "utf8")).trim()));
   }
 });

@@ -15,12 +15,19 @@ npm run package
 
 ## Code map
 
-- [Plugin lifecycle](../src/main.ts) and [navigation](../src/navigation.ts)
-- [Settings storage](../src/module-settings.ts) and [settings UI](../src/settings-tab.ts)
+- [Plugin lifecycle](../src/main.ts) and [navigation](../src/core/navigation.ts)
+- [Settings storage](../src/core/module-settings.ts) and [settings UI](../src/core/settings-tab.ts)
 - [Finance](../src/modules/finance/index.ts) and [Habits](../src/modules/habits/index.ts)
 - [CSS entry](../src/styles/index.css); keep module styles with the module.
 
-Use browser and Obsidian APIs in runtime code. The build embeds RustLedger; a clean installation must work without an external WASM file.
+Use browser and Obsidian APIs at runtime. The build embeds gzip-compressed RustLedger in `main.js`. The first request for the engine starts streaming decompression and asynchronous compilation. Older WebViews use bundled `fflate` for decompression. Neither path needs a network request or a separate WASM file.
+
+### Adding a module
+
+1. Create `src/modules/<id>/index.ts`. Export `register(context: ModuleContext): Dashboard` from the [shared contract](../src/core/registry.ts). Use the supplied path getter and preferences. Register cleanup with the plugin. Do not import another module's internals.
+2. Add the ID, icon and translated labels to the registry, the default dashboard path to `core/paths.ts`, and a lazy loader to `main.ts`. The settings page and navigation use the active dashboards. Home widgets are optional; existing notes are never rewritten.
+3. Add only the folders you need: `domain/` for rules without runtime Obsidian or DOM calls, `storage/` for file access and recovery, `services/` for external work, `ui/` for views. Keep translations in `locales/` and import `styles/index.css` from `src/styles/index.css`. Keep dependencies pointing toward the domain.
+4. Prefer clear names and small functions over wrappers. Keep tests focused on data integrity, real regressions and public behavior. `npm test` discovers `tests/unit/*.test.mjs`; reusable scenarios live in `tests/scenarios/`. Check lifecycle changes in a disposable vault.
 
 ## Integration checks
 

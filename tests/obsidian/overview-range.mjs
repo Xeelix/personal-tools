@@ -267,8 +267,8 @@ export async function verifyOverviewRange({ ev, wait, dom, byText, showTab, choo
     const old = await ev(headings);
     assert.equal(old.length, 2);
     await ev(`window.financeQaFinance=financeQaPeer.view.plugin;window.financeQaRateChecks=0;
-      window.financeQaRefreshRates=financeQaFinance.refreshRates;
-      financeQaFinance.refreshRates=async()=>{financeQaRateChecks++;return false}`);
+      window.financeQaRefreshRates=financeQaFinance.rates.refreshRates;
+      financeQaFinance.rates.refreshRates=async()=>{financeQaRateChecks++;return false}`);
     await setZone("UTC");
     await click(`${peer}.querySelector('[data-range-control=today]')`);
     const tomorrow = await ev(`'Оценка на '+new Intl.DateTimeFormat('ru',{day:'numeric',month:'long',timeZone:'UTC'}).format(new Date('${dayOffset(1)}'))`);
@@ -315,7 +315,7 @@ export async function verifyOverviewRange({ ev, wait, dom, byText, showTab, choo
     await wait("!financeQaClosingView.rangeEditor && !financeQaClosingView.overviewSelection.draft");
     await ev("delete window.financeQaClosingView;delete window.financeQaPeer");
   } finally {
-    await ev("if(window.financeQaFinance) financeQaFinance.refreshRates=financeQaRefreshRates");
+    await ev("if(window.financeQaFinance) financeQaFinance.rates.refreshRates=financeQaRefreshRates");
     await ev("window.Date=financeQaDate;window.setTimeout=financeQaSetTimeout;window.clearTimeout=financeQaClearTimeout");
     await setZone("");
     await ev("window.dispatchEvent(new Event('focus'))");

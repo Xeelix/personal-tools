@@ -1,4 +1,5 @@
 import { context, build } from "esbuild";
+import { gzipSync } from "node:zlib";
 import { copyFile, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
@@ -39,7 +40,11 @@ const options = {
   format: "cjs",
   target: "es2020",
   external: ["obsidian", "@codemirror/state", "@codemirror/view"],
-  define: { "import.meta.url": '""', RUSTLEDGER_WASM_BASE64: JSON.stringify(wasm.toString("base64")) },
+  define: {
+    "import.meta.url": '""',
+    RUSTLEDGER_GZIP: JSON.stringify(gzipSync(wasm, { level: 9 }).toString("base64")),
+    RUSTLEDGER_SIZE: String(wasm.length),
+  },
   minify: mode !== "--watch",
   legalComments: "inline",
   metafile: true,

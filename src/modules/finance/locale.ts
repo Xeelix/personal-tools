@@ -1,8 +1,8 @@
-import { getLanguage, i18n, type Language } from "../../i18n";
+import { getLanguage, i18n, type Language } from "../../core/i18n";
 import en from "./locales/en";
 import ru from "./locales/ru";
 
-declare module "../../i18n" {
+declare module "../../core/i18n" {
   interface PersonalToolsResources {
     finance: typeof en;
   }

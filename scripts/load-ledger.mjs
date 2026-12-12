@@ -9,7 +9,7 @@ export async function loadLedger() {
   const compiled = await build({
     absWorkingDir: fileURLToPath(root),
     stdin: {
-      contents: 'export * from "./src/modules/finance/ledger.ts"; export * from "./src/modules/finance/rates.ts"; export { formatEstimate } from "./src/modules/finance/market-prices.ts"; export { periodStart, monthReportRange, quickReportRange } from "./src/modules/finance/report-period.ts"; export { directoryTree } from "./src/modules/finance/directory-tree.ts";',
+      contents: 'export * from "./src/modules/finance/domain/ledger.ts"; export * from "./src/modules/finance/domain/rates.ts"; export { formatEstimate } from "./src/modules/finance/domain/market-prices.ts"; export { periodStart, monthReportRange, quickReportRange } from "./src/modules/finance/domain/report-period.ts"; export { directoryTree } from "./src/modules/finance/domain/directory-tree.ts";',
       resolveDir: fileURLToPath(root),
     },
     bundle: true,

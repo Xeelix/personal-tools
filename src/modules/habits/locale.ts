@@ -1,10 +1,10 @@
-import { pad } from "./dates";
-import { i18n } from "../../i18n";
-import { UNIT_HOURS, UNIT_MINUTES, UNIT_PAGES } from "./constants";
+import { pad } from "./domain/dates";
+import { i18n } from "../../core/i18n";
+import { UNIT_HOURS, UNIT_MINUTES, UNIT_PAGES } from "./domain/constants";
 import en from "./locales/en";
 import ru from "./locales/ru";
 
-declare module "../../i18n" {
+declare module "../../core/i18n" {
   interface PersonalToolsResources {
     habits: typeof en;
   }

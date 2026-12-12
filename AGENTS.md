@@ -1,7 +1,8 @@
 # Working on Personal Tools
 
-Start with [README](README.md) and [development](docs/acceptance.md). For the Russian version of these rules see [Русский](AGENTS.ru.md).
+Start with [README](README.md) and [development](docs/acceptance.md). Keep `AGENTS.md` in English only.
 
+- Prefer self-documenting code, explicit dependencies and small, cohesive functions. Follow the module contract in [development](docs/acceptance.md#adding-a-module). Keep tests lean: protect data, key behavior and known regressions rather than mirroring implementation details.
 - Keep changes scoped. The lead editor owns documentation. Assign independent code tasks to separate files and review the integrated result.
 - Use disposable vaults with fictional data. Never use personal books, profiles or `sandbox-vault` in tests. Do not log private entries, amounts, credentials or drafts.
 - For a new UI, agree on a text layout, then a prototype, before implementation. Test with DOM assertions. Take screenshots only on request.

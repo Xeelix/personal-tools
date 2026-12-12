@@ -1,25 +1,25 @@
-import { openDashboardNote } from "../../navigation";
+import { openDashboardNote } from "../../core/navigation";
 import { Menu, Notice } from "obsidian";
 import type { Modal, Plugin } from "obsidian";
-import { DASHBOARD_TEMPLATE, PRESET_COLORS, UNIT_HOURS, WD_ORDER } from "./constants";
+import { DASHBOARD_TEMPLATE, PRESET_COLORS, UNIT_HOURS, WD_ORDER } from "./domain/constants";
 import { th, unitLabel } from "./locale";
-import { fmDel, fmGet, fmSet, normalizeUnit } from "./frontmatter";
-import { addDays, fmt, monthKey } from "./dates";
-import { habitStart } from "./stats";
-import { knownItems, splitItem } from "./parse";
-import { HabitConflict, safeFileName, validDate } from "./records";
-import { asArray, asString, CommentedFrontmatter, HabitsStorage, nfc, numMap } from "./storage";
-import { normalizePrefs } from "./settings";
-import { buildUnits, unitNames } from "./routines";
-import type { Unit } from "./routines";
-import { HabitView } from "./view";
-import { ConfirmModal, DateModal, NumberModal, PeriodModal } from "./modals/simple";
-import { GoalsModal } from "./modals/goals";
-import { RecordModal } from "./modals/record";
-import { ItemsModal } from "./modals/items";
-import { NewHabitModal } from "./modals/newHabit";
-import type { NewHabitResult } from "./modals/newHabit";
-import type { Habit, MeasureHabit, MonthMap, Prefs, RoutineInfo } from "./types";
+import { fmDel, fmGet, fmSet, normalizeUnit } from "./domain/frontmatter";
+import { addDays, fmt, monthKey } from "./domain/dates";
+import { habitStart } from "./domain/stats";
+import { knownItems, splitItem } from "./domain/parse";
+import { HabitConflict, safeFileName, validDate } from "./domain/records";
+import { asArray, asString, CommentedFrontmatter, HabitsStorage, nfc, numMap } from "./storage/habits-storage";
+import { normalizePrefs } from "./storage/settings";
+import { buildUnits, unitNames } from "./domain/routines";
+import type { Unit } from "./domain/routines";
+import { HabitView } from "./ui/view";
+import { ConfirmModal, DateModal, NumberModal, PeriodModal } from "./ui/modals/simple";
+import { GoalsModal } from "./ui/modals/goals";
+import { RecordModal } from "./ui/modals/record";
+import { ItemsModal } from "./ui/modals/items";
+import { NewHabitModal } from "./ui/modals/newHabit";
+import type { NewHabitResult } from "./ui/modals/newHabit";
+import type { Habit, MeasureHabit, MonthMap, Prefs, RoutineInfo } from "./domain/types";
 
 type FileCard = Pick<Habit, "file" | "path" | "fm" | "name">;
 
@@ -56,7 +56,7 @@ export class Habits {
       this.storage.clear();
     });
     plugin.registerMarkdownCodeBlockProcessor("habit", (source, el, ctx) => {
-      if (this.active) ctx.addChild(new HabitView(this, el, source, ctx.sourcePath));
+      if (this.active) ctx.addChild(new HabitView(this, el, source));
     });
     plugin.addCommand({ id: "habits-open", name: th($ => $.commands.openDashboard), callback: () => this.openDashboard() });
     plugin.addCommand({ id: "habits-create", name: th($ => $.commands.createHabit), callback: () => this.run(() => this.newHabit()) });
@@ -163,8 +163,15 @@ export class Habits {
       okText: th($ => $.routine.ungroup),
       onOk: () => this.run(async () => {
         const destination = `${r.folder}/Archived routine - ${r.file.name}`;
+        const habits = await this.loadHabits(r.folder);
+        if (!habits) throw new HabitConflict(r.path);
+        await this.storage.readForUpdate(r);
+        if (this.app.vault.getAbstractFileByPath(destination)) throw new HabitConflict(destination);
+        // Keep the routine available for retry if a member cannot be updated.
+        for (const h of habits) {
+          if (h.routine === r.name) await this.storage.updateProperties(h, fm => fmDel(fm, "routine"));
+        }
         await this.storage.updateProperties(r, () => {}, destination);
-        for (const h of (await this.loadHabits(r.folder)) ?? []) if (h.routine === r.name) await this.setRoutine(h, "", true);
         this.refresh();
       }),
     }));

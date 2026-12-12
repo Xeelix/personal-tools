@@ -1,9 +1,9 @@
 {
   "name": "personal-tools",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "private": true,
   "scripts": {
-    "test": "node --test tests/habits-records.test.mjs tests/habits-i18n.test.mjs tests/finance-i18n.test.mjs && node tests/run.mjs",
+    "test": "node --test tests/unit/*.test.mjs",
     "test:obsidian": "npm run build && node tests/obsidian/run.mjs",
     "benchmark": "node scripts/benchmark.mjs",
     "build": "tsc --noEmit && node scripts/build.mjs",
@@ -16,6 +16,7 @@
   "type": "commonjs",
   "dependencies": {
     "@rustledger/wasm": "^0.25.0",
+    "fflate": "0.8.4",
     "i18next": "27.2.11"
   },
   "devDependencies": {

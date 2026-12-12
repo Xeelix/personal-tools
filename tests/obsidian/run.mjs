@@ -231,7 +231,8 @@ async function verifyDirectory(ev, wait, escape) {
     await showTab(ev, wait, screen);
     const add = dom(".finance-directory-heading button");
     await wait(add);
-    const prior = await ev(accountsFile);
+    const directoryFile = `app.vault.adapter.read('personal-tools/finance/${screen}.beancount.md')`;
+    const prior = await ev(directoryFile);
     await ev(add + ".focus();" + add + ".click()");
     await wait(form);
     assert.equal(await ev("!!" + form + ".closest('.finance-tab-panel')"), false);
@@ -239,7 +240,7 @@ async function verifyDirectory(ev, wait, escape) {
     await fill("Название", name);
     await escape();
     await wait(form + "===null && document.activeElement === " + add);
-    assert.equal(await ev(accountsFile), prior);
+    assert.equal(await ev(directoryFile), prior);
     await ev(add + ".click()");
     await wait(form);
     await fill("Название", name);
@@ -254,7 +255,7 @@ async function verifyDirectory(ev, wait, escape) {
     await fill("Название", newName);
     await ev(form + ".requestSubmit()");
     await wait(row + JSON.stringify(newName) + ")");
-    assert.ok((await ev(accountsFile)).includes(newName));
+    assert.ok((await ev(directoryFile)).includes(newName));
     if (screen === "accounts") {
       await edit(row + JSON.stringify(newName) + ")");
       await fill("Название", "Локальная несохранённая правка");
@@ -846,10 +847,9 @@ async function verifyMixedHistory({ ev, wait, capture, resize, pressKey, readJou
   console.log("История: суммы по двум страницам, поиск и фильтры, быстрые и открытые периоды, пропуски и конфликты курсов, раскрытие, светлая и тёмная темы (375 px, 200%).");
 }
 
-async function verifyThemes(ev, wait, capture, resize) {
+async function verifyThemes(ev, wait, capture, resize, open) {
   const details = dom(".finance-directory-inactive");
   const folders = dom(".finance-directory-chevron");
-  const open = "app.commands.commands['personal-tools:open'].callback()";
   await ev(open);
   await ev("app.workspace.leftSplit.collapse();app.workspace.rightSplit.collapse()");
   let journalBeforeScreenshots;
@@ -1001,14 +1001,17 @@ async function verify(call) {
     await ev(`app.workspace.getLeaf("tab").openFile(app.vault.getAbstractFileByPath(${JSON.stringify(path)}))`);
     await wait("app.workspace.activeLeaf?.view?.session?.editor?.state.doc.lines > 1");
     await verifyEditorSearch(ev, wait, pressKey);
-    await verifyThemes(ev, wait, capture, resize);
+    await verifyThemes(ev, wait, capture, resize, open);
     return;
   }
   if (setup) {
     const wasmCompiles = await ev(`(async () => {
       const id = "personal-tools";
       const module = WebAssembly.Module;
+      const { instantiate, instantiateStreaming } = WebAssembly;
       let compiles = 0;
+      WebAssembly.instantiate = (...args) => { compiles++; return instantiate(...args); };
+      if (instantiateStreaming) WebAssembly.instantiateStreaming = (...args) => { compiles++; return instantiateStreaming(...args); };
       WebAssembly.Module = new Proxy(module, {
         construct(target, args, newTarget) {
           compiles++;
@@ -1022,6 +1025,8 @@ async function verify(call) {
         return compiles;
       } finally {
         WebAssembly.Module = module;
+        WebAssembly.instantiate = instantiate;
+        if (instantiateStreaming) WebAssembly.instantiateStreaming = instantiateStreaming;
       }
     })()`);
     assert.equal(wasmCompiles, 0);
@@ -1355,7 +1360,9 @@ async function verify(call) {
   assert.equal(await ev(chips + ".textContent"), expectedFilters);
   await ev("(()=>{const field=document.querySelector('.finance-history-search');field.value='Ещё не применено';field.dispatchEvent(new Event('input',{bubbles:true}));})()");
   await ev("app.vault.append(app.vault.getAbstractFileByPath('personal-tools/finance/prices.beancount.md'),'; внешнее изменение\\n')");
-  await wait("document.querySelector('.finance-history-search').value==='Ещё не применено' && " + "app.workspace.activeLeaf.view.loaded?.files['personal-tools/finance/prices.beancount.md'].includes('внешнее изменение')");
+  await wait(`app.workspace.getLeavesOfType('personal-tools-dashboard').some(({view}) =>
+    view.containerEl.querySelector('.finance-history-search')?.value === 'Ещё не применено' &&
+    view.loaded?.files['personal-tools/finance/prices.beancount.md'].includes('внешнее изменение'))`);
   await ev(search + ".value='';" + search + ".dispatchEvent(new Event('input',{bubbles:true}))");
   const chip = dom(".finance-history-chip");
   const chipCount = await ev("document.querySelectorAll('.finance-history-chip').length");
@@ -1369,7 +1376,7 @@ async function verify(call) {
   await verifyOperations(ev, wait, pressKey);
   await verifyEditorRecovery(ev, wait);
   if (screenshots) await resize(860, 790);
-  const journalBeforeScreenshots = await verifyThemes(ev, wait, capture, resize);
+  const journalBeforeScreenshots = await verifyThemes(ev, wait, capture, resize, open);
   await resize(375, 780, true);
   const sectionToggle = dom(".finance-section-toggle");
   const chooseNarrowSection = async screen => {

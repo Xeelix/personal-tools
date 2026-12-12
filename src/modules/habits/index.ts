@@ -1,12 +1,21 @@
-import type { Plugin } from "obsidian";
+import type { Dashboard, ModuleContext } from "../../core/registry";
+import { t } from "../../core/i18n";
+import { Notice, Setting } from "obsidian";
 import { Habits } from "./habits";
-import type { Prefs } from "./types";
-export { Habits } from "./habits";
-export type { Prefs } from "./types";
-export { normalizePrefs } from "./settings";
 
-export function registerHabits(plugin: Plugin, saved: unknown, save: (prefs: Prefs) => Promise<void>, customPath: () => string): Habits {
-  const habits = new Habits(plugin, saved, save, customPath);
+export function register({ plugin, prefs, savePrefs, dashboardPath }: ModuleContext): Dashboard {
+  const habits = new Habits(plugin, prefs, savePrefs, dashboardPath);
   habits.register();
-  return habits;
+  return {
+    openDashboard: () => habits.openDashboard(),
+    renderSettings(container) {
+      new Setting(container)
+        .setName(t($ => $.settings.calendar))
+        .setDesc(t($ => $.settings.calendarDescription))
+        .addButton(button => button.setButtonText(t($ => $.settings.openCalendar)).onClick(async () => {
+          try { await habits.openDashboard(); }
+          catch { new Notice(t($ => $.settings.openCalendarFailed)); }
+        }));
+    },
+  };
 }
