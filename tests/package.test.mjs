@@ -81,13 +81,15 @@ for (const legacyFilePresent of [false, true]) {
   });
 }
 
-test("release ZIP contains the BRAT files and standalone licenses, but no loose WASM", () => {
+test("release ZIP contains only BRAT files with embedded licenses", async () => {
   const entries = execFileSync("unzip", ["-Z1", archive], { encoding: "utf8" }).trim().split("\n");
   assert.deepEqual(entries.sort(), [
+    "main.js", "manifest.json", "styles.css",
   ].map(file => `${manifest.id}/${file}`).sort());
   // Reconstitute the comment text to check the entire attribution, not just package names.
   const commentText = main.split(/\r?\n/).filter(line => line.startsWith("// ")).map(line => line.slice(3)).join("\n");
-    assert.ok(commentText.includes(fromZip(file).toString("utf8").trim()));
+  for (const file of ["LICENSE", "node_modules/@rustledger/wasm/LICENSE", "src/modules/habits/LICENSE", "node_modules/@codemirror/commands/LICENSE"]) {
+    assert.ok(commentText.includes((await readFile(new URL(file, root), "utf8")).trim()));
   }
 });
 

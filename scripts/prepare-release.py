@@ -10,9 +10,8 @@ from zipfile import BadZipFile, ZipFile
 
 
 PLUGIN = 'personal-tools'
-STANDALONE = ('main.js', 'manifest.json', 'styles.css', 'THIRD-PARTY-NOTICES.txt')
-MEMBERS = {f'{PLUGIN}/{name}' for name in (
-)}
+STANDALONE = ('main.js', 'manifest.json', 'styles.css')
+MEMBERS = {f'{PLUGIN}/{name}' for name in STANDALONE}
 
 
 def read_json(name):

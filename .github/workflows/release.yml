@@ -76,10 +76,10 @@ jobs:
             exit 1
           fi
 
-          assets=(THIRD-PARTY-NOTICES.txt main.js manifest.json "personal-tools-$RELEASE_TAG.zip" styles.css)
+          assets=(main.js manifest.json "personal-tools-$RELEASE_TAG.zip" styles.css)
           shopt -s dotglob nullglob
           entries=(*)
-          if [[ ${#entries[@]} -ne 6 ]]; then
+          if [[ ${#entries[@]} -ne 5 ]]; then
             echo 'Unexpected artifact contents.' >&2
             exit 1
           fi

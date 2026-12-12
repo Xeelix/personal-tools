@@ -8,12 +8,6 @@ const vaultPath = vault && resolve(vault);
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 const out = "dist/plugin";
 const bratFiles = ["main.js", "manifest.json", "styles.css"];
-const licenseAssets = {
-  LICENSE: "LICENSE",
-  "LICENSE-rustledger": "node_modules/@rustledger/wasm/LICENSE",
-};
-const noticesFile = "THIRD-PARTY-NOTICES.txt";
-const archiveFiles = [...bratFiles, noticesFile, ...Object.keys(licenseAssets)];
 
 async function copyPlugin(destination, files) {
   await Promise.all(files.map(file => stat(resolve(out, file))));
@@ -62,24 +56,21 @@ const options = {
             if (input.bytesInOutput && packageDir) packageDirs.add(packageDir);
           }
         }
+        const projectLicense = (await readFile("LICENSE", "utf8")).trim();
         const notices = await Promise.all([...packageDirs].sort().map(async directory => {
           const { name, version, repository } = JSON.parse(await readFile(resolve(directory, "package.json"), "utf8"));
           const license = await readFile(resolve(directory, "LICENSE"), "utf8");
           const source = typeof repository === "string" ? repository : repository?.url;
           const revision = name === "@rustledger/wasm" && version === "0.25.0"
             ? "https://github.com/rustledger/rustledger/tree/e94ad993158e348f992c8254536c88efd129170b" : null;
-          return [name + " " + version, source, revision].filter(Boolean).join("\n") + "\n\n" + license.trim();
+          return [name + " " + version, source, revision, license.trim() === projectLicense ? "See project license above" : "\n" + license.trim()].filter(Boolean).join("\n");
         }));
         const noticeText = notices.join("\n\n") + "\n";
-        const license = await readFile(resolve(licenseAssets.LICENSE), "utf8");
         // Prefix every JS line terminator; notice text cannot close or escape the comment.
-        const banner = ("Personal Tools\n\n" + license.trim() + "\n\nThird-party notices\n\n" + noticeText.trim())
+        const banner = ("Personal Tools\n\n" + projectLicense + "\n\nThird-party notices\n\n" + noticeText.trim())
           .split(/\r\n|[\n\r\u2028\u2029]/).map(line => "// " + line).join("\n") + "\n";
-        await Promise.all([
-          writeFile(resolve(out, noticesFile), noticeText),
-          ...outputFiles.map(file => writeFile(file.path, file.path === resolve(out, "main.js")
-            ? banner + file.text : file.contents)),
-        ]);
+        await Promise.all(outputFiles.map(file => writeFile(file.path, file.path === resolve(out, "main.js")
+            ? banner + file.text : file.contents)));
       });
     },
   }],
@@ -89,7 +80,6 @@ await mkdir(out, { recursive: true });
 await Promise.all([
   rm(resolve(out, "rustledger.wasm"), { force: true }),
   copyFile("manifest.json", resolve(out, "manifest.json")),
-  ...Object.entries(licenseAssets).map(([name, source]) => copyFile(source, resolve(out, name))),
 ]);
 
 if (mode === "--watch") {
@@ -104,8 +94,8 @@ if (mode === "--watch") {
     const staging = await mkdtemp("dist/package-");
     try {
       const archive = resolve(staging, name + ".zip");
-      await copyPlugin(resolve(staging, id), archiveFiles);
-      execFileSync("zip", ["-q", "-X", archive, ...archiveFiles.map(file => id + "/" + file)], {
+      await copyPlugin(resolve(staging, id), bratFiles);
+      execFileSync("zip", ["-q", "-X", archive, ...bratFiles.map(file => id + "/" + file)], {
         cwd: staging,
       });
       const target = "dist/" + name + "-" + version + ".zip";

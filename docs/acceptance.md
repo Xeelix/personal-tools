@@ -20,7 +20,7 @@ npm run package
 - [Finance](../src/modules/finance/index.ts) and [Habits](../src/modules/habits/index.ts)
 - [CSS entry](../src/styles/index.css); keep module styles with the module.
 
-Use browser and Obsidian APIs in runtime code. The build embeds RustLedger; a clean installation must work without an external WASM file. Keep attribution and source information with the release.
+Use browser and Obsidian APIs in runtime code. The build embeds RustLedger; a clean installation must work without an external WASM file.
 
 ## Integration checks
 

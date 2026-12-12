@@ -19,5 +19,3 @@ Your records are plain text in your vault. Tracking works offline. Updating exch
 **Beta:** Try a separate vault first. Back up your records before an upgrade. The interface follows Obsidian’s language: Russian for `ru`, English otherwise. Names and entries stay as written.
 
 [Development](docs/acceptance.md) · [Contributing](CONTRIBUTING.md) · [GPL-3.0-only](LICENSE)
-
-Finance uses [RustLedger](https://github.com/rustledger/rustledger).
