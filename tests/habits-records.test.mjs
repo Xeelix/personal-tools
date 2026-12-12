@@ -30,7 +30,7 @@ test('a stale edit is rejected, an already applied operation is idempotent', () 
   assert.throws(() => rewriteDay(text + `- [ ] ${ds}\n`, ds, 2, 2, mode), /conflict/i);
 });
 
-test('validates dates, rejects invalid quantities, and parses legacy time in the declared unit', () => {
+test('validates dates, rejects invalid quantities, and parses time in the declared unit', () => {
   assert.equal(readDays('- [x] 2023-02-29 1\n', mode).size, 0);
   for (const value of [-1, NaN, Infinity]) assert.throws(() => rewriteDay('', ds, null, value, mode));
   assert.equal(readDays(`- [x] ${ds} 45 minutes`, { kind: 'measure', unit: 'minutes' }).get(ds).value, 45);
@@ -50,7 +50,7 @@ test('Obsidian comments and fenced examples are not habit data', () => {
   assert.ok(rewriteDay(text, ds, null, 1, mode).endsWith(text));
 });
 
-test('check and item completion remain separate from a legacy unchecked day', () => {
+test('check and item completion remain separate from an unchecked day', () => {
   const text = `# Workout\n- [ ] ${ds}\n`;
   const items = { kind: 'items' };
   const result = rewriteDay(text, ds, null, ['Squat 10', 'Plank'], items);

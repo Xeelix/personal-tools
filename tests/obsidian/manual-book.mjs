@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 export async function verifyManualBook({ ev, wait, dayOffset, showTab, dom, byText, directoryRow, directoryControl, chooseCurrency }) {
   const form = dom(".finance-form-modal .finance-data-form");
-  const journal = "app.vault.adapter.read('Finance/journal.beancount.md')";
+  const journal = "app.vault.adapter.read('personal-tools/finance/journal.beancount.md')";
   const dialog = dom(".finance-operation-modal .modal-content");
   const op = name => dialog + "?.querySelector(" + JSON.stringify('[data-focus="' + name + '"]') + ")";
   const set = (field, value, event = "input") => ev(`(() => {
@@ -154,7 +154,7 @@ export async function verifyManualBook({ ev, wait, dayOffset, showTab, dom, byTe
   const quote = dayOffset(0) + " price USD 35 TRY\n";
   await ev(`${session}.editor.dispatch({ changes: { from: 0, insert: ${JSON.stringify(quote)} } })`);
   await wait(session + "?.status.textContent === 'Сохранено'");
-  assert.equal(await ev("app.vault.adapter.read('Finance/prices.beancount.md')"), quote);
+  assert.equal(await ev("app.vault.adapter.read('personal-tools/finance/prices.beancount.md')"), quote);
   await ev("app.commands.commands['personal-tools:open'].callback()");
   await showTab(ev, wait, "home");
   await wait(capital + "?.textContent.includes('857,11')");

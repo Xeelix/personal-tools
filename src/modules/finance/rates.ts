@@ -208,9 +208,7 @@ function readHistoryLayout(source: string): HistoryLayout {
       quotedPairs.add(date + "/" + unit);
       if (currency !== "USD") continue;
 
-      // Only comments on the price header can mark a legacy monthly rate.
-      const monthly = /^monthly(?:\s|$)/.test(comments.get(index)?.text ?? "");
-      if (!(header >= 0 && index > header) && !monthly) continue;
+      if (header < 0 || index <= header) continue;
       const rate = { date, value: Number(amount.number), decimal: amount.number };
       if (!isRate(rate)) continue;
       const month = date.slice(0, 7);

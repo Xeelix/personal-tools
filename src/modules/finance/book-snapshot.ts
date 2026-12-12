@@ -1,37 +1,33 @@
 import { tf } from "./locale";
 import { Ledger, ParsedLedger, validateWithHost, type ValidationResult, type AmountValue, type CellValue, type EditorRange, type QueryResult } from "@rustledger/wasm";
-import { bookPaths, directoryRoots, legacyBookPaths, requiredBookPaths, type ActiveBookPaths, type Book } from "./book";
+import { bookPaths, directoryRoots, bookPathsList, type ActiveBookPaths, type Book } from "./book";
 import { projectHistoryPostings, readHistoryColors, summarizeHistory, type HistoryColors, type HistoryKind, type HistorySummary } from "./history";
 import { findLastReconciliation, type LastReconciliation } from "./last-reconciliation";
 import { decimalRatio, monthlyPrices, type Rates, type Ratio } from "./rates";
 import { exchangeMarketPrice, exchangeMonthlyPrice, marketPrices, monthlyMarkets, selectPrice, withoutMonthlyPrices, type CurrentPrice, type Price } from "./market-prices";
 
-function mainIncludes(main: string, selected = legacyBookPaths) {
-  const { main: root, categories } = selected;
-  const required = requiredBookPaths(selected).slice(1);
+function missingInclude(main: string, selected: ActiveBookPaths) {
+  const { main: root } = selected;
+  const required = bookPathsList(selected).slice(1);
   const seen = new Set<string>();
   // Empty children make these reads direct dependencies of main. The full
   // book below still handles validation, booking, prices and source locations.
   const result: ValidationResult = validateWithHost({
     readFile(path: string) {
       if (path === root) return main;
-      if (!required.includes(path) && path !== categories) return null;
+      if (!required.includes(path)) return null;
       seen.add(path);
       return "";
     },
   }, root);
   const missing = required.find(path =>
     !seen.has(path) || result.errors.some(error => error.code === "E0004" && error.file === path));
-  return { categoriesIncluded: seen.has(categories), missing };
-}
-
-export function includesCategories(main: string, selected?: ActiveBookPaths) {
-  return mainIncludes(main, selected).categoriesIncluded;
+  return missing;
 }
 
 export function openBook(files: Book) {
   const selected = bookPaths(files);
-  const { missing } = mainIncludes(files[selected.main], selected);
+  const missing = missingInclude(files[selected.main], selected);
   if (missing) throw Error(tf($ => $.book.requiredInclude, {
     path: missing.slice(selected.main.lastIndexOf("/") + 1),
   }));

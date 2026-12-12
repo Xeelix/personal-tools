@@ -16,7 +16,7 @@ assert.equal(versions[manifest.version], manifest.minAppVersion);
 assert.equal(versions["0.2.1"], "1.8.7");
 
 const engine = await loadLedger();
-const { paths, inspect, candidate, transactionSources, diagnostics, standaloneDiagnostics, formatSource } = engine;
+const { paths, inspect, candidate, diagnostics, standaloneDiagnostics, formatSource } = engine;
 assert.deepEqual(engine.monthReportRange("2026-01-08", "2026-01"), { from: "2026-01-01", through: "2026-01-08" });
 assert.deepEqual(engine.monthReportRange("2026-01-08", "2025-12"), { from: "2025-12-01", through: "2025-12-31" });
 assert.deepEqual(engine.monthReportRange("2024-03-08", "2024-02"), { from: "2024-02-01", through: "2024-02-29" });
@@ -29,7 +29,8 @@ for (const [today, preset, from, through] of [
 ]) assert.deepEqual(engine.quickReportRange(today, preset), { from, through });
 // Independent fixture. The user's editable vault can have any balance.
 const files = {
-  [paths[0]]: paths.slice(1).map(path => 'include "' + path + '"').join("\n"),
+  [paths[4]]: "",
+  [paths[0]]: paths.slice(1).map(path => 'include "' + path.split('/').pop() + '"').join("\n"),
   [paths[1]]: [
     "2025-01-01 open Assets:Card TRY",
     "2025-01-01 open Assets:Cash USD, TRY",
@@ -93,8 +94,12 @@ function balance(name, unit) {
     .positions.find((p) => p.units.currency === unit)?.units.number;
 }
 assert.equal(balance("Assets:Card", "TRY"), "1000");
-assert.equal(transactionSources(files)[0].narration, "Обмен наличных");
-assert.match(transactionSources(files)[0].text, /@@ 350 TRY/);
+const exchangeBook = new engine.BookSnapshot(files);
+try {
+  const first = exchangeBook.history().entries[0];
+  assert.equal(first.narration, "Обмен наличных");
+  assert.match(exchangeBook.sourceText(first.path, first.line), /@@ 350 TRY/);
+} finally { exchangeBook.free(); }
 save({ kind: "Новый счёт" });
 save({});
 assert.equal(balance("Assets:Card", "TRY"), "999.89");
@@ -170,13 +175,18 @@ files[batch.path] = batch.after;
 assert.equal(balance("Assets:Card", "TRY"), "911.88");
 assert.equal(balance("Assets:Cash", "USD"), "14");
 assert.equal(balance("Assets:Wallet", "TRY"), "17");
-assert.equal(transactionSources(files).length, 11);
+function entries(files) {
+  const snapshot = new engine.BookSnapshot(files);
+  try { return snapshot.history({}, undefined, 50).entries; }
+  finally { snapshot.free(); }
+}
+assert.equal(entries(files).length, 11);
 assert.doesNotMatch(batch.after, /finance-entry-id|\^/);
 const duplicate = batchCandidate(files, [batches[0], { ...batches[0], id: "6".repeat(32) }]);
 assert.ok(duplicate.after.startsWith(batch.after));
 files[duplicate.path] = duplicate.after;
 assert.equal(balance("Assets:Card", "TRY"), "901.86");
-assert.equal(transactionSources(files).filter(item => item.narration === "Первая").length, 3);
+assert.equal(entries(files).filter(item => item.narration === "Первая").length, 3);
 const crlf = '; комментарий и пробелы  \r\n\r\n; без перевода строки  ';
 const crlfBatch = batchCandidate({ ...files, [paths[2]]: crlf }, [batches[0]]);
 assert.ok(crlfBatch.after.startsWith(crlf + "\r\n\r\n"));
@@ -186,12 +196,12 @@ assert.equal(spaced.lines[0], 3);
 assert.ok(spaced.after.startsWith("; comment\n\n" + batches[0].date));
 assert.doesNotMatch(crlfBatch.after, /(?<!\r)\n/);
 assert.throws(() => batchCandidate({
-  ...files, [paths[0]]: files[paths[0]].replace('include "' + paths[2] + '"', ""),
+  ...files, [paths[0]]: files[paths[0]].replace('include "' + paths[2].split('/').pop() + '"', ""),
 }, batches), /include/);
 // A relative include resolves to the same file. Missing and repeated direct
 // dependencies are detected by the loader even if the secondary file is empty.
-assert.doesNotThrow(() => batchCandidate({ ...files, [paths[0]]: files[paths[0]].replaceAll('include "Finance/', 'include "./Finance/') }, batches));
-assert.throws(() => batchCandidate({ ...files, [paths[0]]: files[paths[0]] + '\ninclude "./Finance/prices.beancount.md"' }, batches), /include/);
+assert.doesNotThrow(() => batchCandidate({ ...files, [paths[0]]: files[paths[0]].replaceAll('include "', 'include "./') }, batches));
+assert.throws(() => batchCandidate({ ...files, [paths[0]]: files[paths[0]] + '\ninclude "./prices.beancount.md"' }, batches), /include/);
 const futureBatch = batchCandidate(files, [{ ...batches[0], amount: "510", date: "2029-01-01" }]);
 const futureBook = { ...files, [futureBatch.path]: futureBatch.after };
 const currentBalances = inspect(futureBook, "2026-12-31").balances;
@@ -201,6 +211,7 @@ console.log("Проверены пакет из пяти операций, ст�
 
 const { BookSnapshot, validateBook } = engine;
 const snapshotBook = {
+  [paths[4]]: "",
   [paths[0]]: files[paths[0]] + '\noption "operating_currency" "USD"',
   [paths[1]]: [
     "2025-01-01 open Assets:Карта TRY", '  name: "Основная карта"',
@@ -419,8 +430,8 @@ assert.deepEqual(closeMonths("2025-01-01", "2024-11"), ["2024-11", "2024-12"]);
 assert.deepEqual(fiatAverage("2024-02", new Map([["2024-01-31", 80]]),
   new Map([["2024-01-31", 1.6]])), { RUB: 80, TRY: 50 });
 assert.equal(usdtAverage("2024-02", new Map([["2024-02-01", 1]])), undefined);
-const knownRates = "2024-02-01 price USD 50 TRY  ; monthly · test\n"
-  + "2024-02-01 price USD 80 RUB  ; monthly · test\n";
+const knownRates = ratesModule.historyHeader + "\n2024-02-01 price USD 50 TRY\n"
+  + "2024-02-01 price USD 80 RUB\n";
 let requests = 0;
 const testResponse = async (url) => {
   requests++;
@@ -449,22 +460,23 @@ const inserted = await fillHistory(mixed.replaceAll("\n", "\r\n"), "2024-03-01",
 assert.ok(inserted.source.startsWith(firstDaySpot + "\r\n"));
 assert.ok(inserted.source.includes("2024-02-01 price USD 2 USDT\r\n2024-03-01"));
 assert.equal((await fillHistory(inserted.source, "2024-03-01", () => assert.fail())).source, inserted.source);
-const legacy = "2024-02-01 price USD 1 USDT\n" + knownRates;
-const collision = await fillHistory(legacy, "2024-03-01", testResponse);
-assert.equal(collision.source, legacy);
+const spotAndHistory = "2024-02-01 price USD 1 USDT\n" + knownRates;
+const collision = await fillHistory(spotAndHistory, "2024-03-01", testResponse);
+assert.equal(collision.source, spotAndHistory);
 assert.match(collision.missing.join(), /ручная/);
 
 const typedHistory = [
+  cleanHeader,
   "pushmeta origin: \"provider\"",
-  "2024-02-01 price USD (1200 + 34.56) TRY  ; monthly · pricing",
+  "2024-02-01 price USD (1200 + 34.56) TRY",
   "  provider: \"quoted \\\"value\\\"; monthly\"",
   "popmeta origin:",
-  "2024-02-01 price USD 1,234.56 RUB  ; monthly",
+  "2024-02-01 price USD 1,234.56 RUB",
   "2024-02-01 price USD 2 XYZ",
   "  notes: \"multi-line",
   cleanHeader,
   "ends here\"",
-  "2024-03-01 price USD 70 TRY",
+  "2024-03-02 price USD 70 TRY",
   "",
 ].join("\r\n");
 const typedRates = historyRates(typedHistory);
@@ -477,7 +489,7 @@ assert.deepEqual(ratesModule.monthlyPrices(typedHistory), [
   { date: "2024-02-01", currency: "USD", amount: { number: "1234.56", currency: "RUB" } },
 ]);
 const typedInsertion = await fillHistory(typedHistory, "2024-03-01", testResponse);
-assert.equal(typedInsertion.source, typedHistory + cleanHeader + "\r\n2024-02-01 price USD 2 USDT\r\n");
+assert.equal(typedInsertion.source, typedHistory + "2024-02-01 price USD 2 USDT\r\n");
 assert.equal(historyRates(typedInsertion.source).get("2024-02").USDT.decimal, "2");
 const conflictingTypedHistory = typedInsertion.source + "2024-02-01 price USD 1,235.56 RUB\r\n";
 assert.throws(() => historyRates(conflictingTypedHistory), /разные средние/);
@@ -529,7 +541,8 @@ assert.deepEqual(showDifference(precise.comparison.difference, 2), { sign: -1, t
 assert.throws(() => historyRates(cleanHeader +
   "\n2024-02-01 price USD 1.000000000000000001 TRY\n2024-02-01 price USD 1 TRY"), /разные средние/);
 const estimate = engine.estimateCapitalUsd({
-  [paths[0]]: paths.slice(1).map(path => 'include "' + path + '"').join("\n"),
+  [paths[4]]: "",
+  [paths[0]]: paths.slice(1).map(path => 'include "' + path.split('/').pop() + '"').join("\n"),
   [paths[1]]: "2025-01-01 open Assets:Cash\n2025-01-01 open Equity:Opening",
   [paths[2]]: '2025-01-01 * "Начало"\n  Assets:Cash  510 TRY\n  Assets:Cash  20 RUB\n  Equity:Opening -510 TRY\n  Equity:Opening -20 RUB',
   [paths[3]]: "2025-01-01 price USD 80 RUB",
@@ -565,7 +578,7 @@ const rows = batches.map(entry => ({ entry, touched: true }));
 {
   const slots = new Map();
   const local = { loadLocalStorage: key => structuredClone(slots.get(key) ?? null), saveLocalStorage: (key, value) => slots.set(key, structuredClone(value)) };
-  let active = "Finance/journal.beancount.md", text = batch.before;
+  let active = "personal-tools/finance/journal.beancount.md", text = batch.before;
   const recovery = new JournalSave(local, async () => text, () => active);
   assert.equal((await recovery.append(rows, batch, async update => { text = update(text); })).kind, "saved");
   active += ".md";
@@ -687,14 +700,9 @@ assert.equal(await closing, false);
 assert.deepEqual(await nextForm, { kind: "review", rows, source, proposed: batch.after.slice(batch.before.length) });
 
 records.clear();
-records.set("personal-tools:operation-draft-v1", rows);
-const legacyReview = await reopened.recover();
-assert.equal(legacyReview.kind, "review");
-assert.equal(legacyReview.legacy, true);
-assert.deepEqual(await reopened.resolve(legacyReview, false), { kind: "draft", rows: [] });
 assert.equal(records.size, 0);
 assert.deepEqual(await reopened.recover(), { kind: "draft", rows: [] });
-console.log("Проверены сбой локального хранения, прерывание после записи, восстановление, конфликт и старый черновик.");
+console.log("Проверены сбой локального хранения, прерывание после записи, восстановление, конфликт.");
 
 const { testBookWrites } = await import("./book-writes.test.mjs");
 await testBookWrites(engine);

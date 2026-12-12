@@ -1,18 +1,35 @@
 import assert from "node:assert/strict";
 
-export async function verifyModules(ev, wait, today, locale) {
+export async function verifyModules(ev, wait, today, locale, movePointer) {
   const finance = `app.commands.commands['personal-tools:open']`;
   const habits = `app.commands.commands['personal-tools:habits-open']`;
   const state = (f, h) => `Boolean(${finance}) === ${f} && Boolean(${habits}) === ${h}`;
   const activeFile = `app.workspace.activeLeaf?.view?.file`;
-  const journal = `app.vault.adapter.read('Finance/journal.beancount.md')`;
+  const journal = `app.vault.adapter.read("personal-tools/finance/journal.beancount.md")`;
   await wait(state(true, true));
   await wait(`document.querySelector('.workspace-ribbon [aria-label="Personal Tools"] svg path')`);
-  assert.equal(await ev(`app.vault.adapter.exists('habits')`), false);
+  assert.equal(await ev(`app.vault.adapter.exists('personal-tools/habits')`), false);
   assert.match(await ev(`${finance}.name`), locale === "ru" ? /финансы/i : /finance/i);
   assert.match(await ev(`${habits}.name`), locale === "ru" ? /привыч/i : /habit/i);
-  const home = "Personal Tools/Home.md";
+  const home = "personal-tools/Home.md";
   const ribbon = `document.querySelector('.workspace-ribbon [aria-label="Personal Tools"]')`;
+  assert.equal(await ev(`${ribbon}.querySelectorAll('svg .pt-monogram').length`), 2);
+  assert.equal(await ev(`${ribbon}.querySelector('svg').getAttribute('viewBox')`), '0 0 100 100');
+  const fills = `[...${ribbon}.querySelectorAll('.pt-monogram')].map(path => getComputedStyle(path).fill)`;
+  const [x, y] = await ev(`(() => {
+    const r = ${ribbon}.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  })()`);
+  await movePointer(1, 1);
+  const rest = await ev(fills);
+  assert.equal(rest[0], rest[1]);
+  await movePointer(x, y);
+  await wait(`${ribbon}.matches(':hover')`);
+  const hover = await ev(fills);
+  assert.notEqual(hover[0], hover[1]);
+  await movePointer(1, 1);
+  await wait(`!${ribbon}.matches(':hover')`);
+  assert.deepEqual(await ev(fills), rest);
   const openHome = async () => {
     await ev(`${ribbon}.click()`);
     await wait(`${activeFile}?.path === '${home}'`);
@@ -31,9 +48,9 @@ export async function verifyModules(ev, wait, today, locale) {
   const overview = `document.querySelector('.finance-tab[data-tab="home"]')`;
   await wait(overview);
   assert.match(await ev(`${overview}.textContent`), locale === "ru" ? /Обзор/ : /Overview/);
-  assert.equal(await ev(`${activeFile}?.path`), "Personal Tools/Finance.md");
+  assert.equal(await ev(`${activeFile}?.path`), "personal-tools/Finance.md");
   await ev(`${finance}.callback()`);
-  assert.equal(await ev(`app.workspace.getLeavesOfType('markdown').filter(l => l.view.file?.path === 'Personal Tools/Finance.md').length`), 1);
+  assert.equal(await ev(`app.workspace.getLeavesOfType('markdown').filter(l => l.view.file?.path === 'personal-tools/Finance.md').length`), 1);
   const dashboard = `[...document.querySelectorAll('.workspace-leaf.mod-active .finance-dashboard-embedded')].find(el => el.getClientRects().length)`;
   const inside = selector => `(${dashboard})?.querySelector('${selector}')`;
   const row = inside('.finance-home-expense');
@@ -66,7 +83,7 @@ export async function verifyModules(ev, wait, today, locale) {
   assert.equal(await ev(`${target}.getAttribute('aria-current')`), 'true');
   await ev(`${target}.click()`);
   await wait(inside('.finance-history-detail:not([hidden]) button'));
-  assert.equal(await ev(`${activeFile}.path`), 'Personal Tools/Finance.md');
+  assert.equal(await ev(`${activeFile}.path`), 'personal-tools/Finance.md');
   const before = await ev(journal);
   const widgets = ["overview", "net-worth", "expenses", "history", "accounts", "cash-flow"]
     .map(view => ["```finance", `view: ${view}`, "period: week", "```"].join("\n")).join("\n\n");
@@ -83,13 +100,13 @@ export async function verifyModules(ev, wait, today, locale) {
   assert.equal(await ev(`app.vault.adapter.read('${home}')`), savedHome + 'custom');
   assert.equal(await ev(`app.workspace.getLeavesOfType('markdown').filter(l => l.view.file?.path === '${home}').length`), 1);
   await ev(`${buttons}[1].click()`);
-  await wait(`${activeFile}?.path.startsWith('habits/')`);
-  assert.equal(await ev(`app.vault.adapter.exists('habits/sync')`), false);
-  const demo = "habits/list/Читать.md";
+  await wait(`${activeFile}?.path === 'personal-tools/Habits.md'`);
+  assert.equal(await ev(`app.vault.adapter.exists('personal-tools/habits/sync')`), false);
+  const demo = "personal-tools/habits/list/Читать.md";
   const note = "calendar-check.md";
   const older = Number(today.slice(0, 4)) - 1;
   await ev(`(async () => {
-    if (!app.vault.getAbstractFileByPath('habits/list')) await app.vault.createFolder('habits/list');
+    if (!app.vault.getAbstractFileByPath('personal-tools/habits/list')) await app.vault.createFolder('personal-tools/habits/list');
     await app.vault.create(${JSON.stringify(demo)}, '# Читать\\n\\nНе менять этот текст.\\n\\n- [x] ${older}-01-01\\n');
     const note = await app.vault.create(${JSON.stringify(note)}, '\u0060\u0060\u0060habit\\nview: today\\n\u0060\u0060\u0060\\n');
     await app.workspace.getLeaf('tab').openFile(note, {state:{mode:'preview'}});

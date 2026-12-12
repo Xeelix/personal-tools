@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -13,9 +13,7 @@ import { verifyEditorRecovery, verifyEditorSearch, verifyOperations } from "./op
 import { verifyModules } from "./modules.mjs";
 
 const editorRoutingOnly = process.argv.includes("--editor-routing");
-const upgradeArg = process.argv.find(arg => arg.startsWith("--modules-upgrade-from="));
-const previousPlugin = upgradeArg ? resolve(upgradeArg.slice("--modules-upgrade-from=".length)) : undefined;
-const modulesOnly = process.argv.includes("--modules") || Boolean(previousPlugin);
+const modulesOnly = process.argv.includes("--modules");
 const markdownOnly = editorRoutingOnly || process.argv.includes("--markdown");
 const measure = process.argv.includes("--benchmark");
 const setup = process.argv.includes("--setup");
@@ -42,19 +40,13 @@ const lastMonth = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() 
 
 async function seed() {
   await mkdir(profile);
-  if (!setup) await mkdir(join(vault, "Finance"), { recursive: true });
-  if (previousPlugin) {
-    const { id, version } = JSON.parse(await readFile(join(previousPlugin, "manifest.json"), "utf8"));
-    assert.equal(id, "personal-tools");
-    assert.equal(version, "0.6.0");
-    await cp(previousPlugin, installedPlugin, { recursive: true });
-  } else {
-    await mkdir(config, { recursive: true });
-    installPlugin();
-  }
+  if (!setup) await mkdir(join(vault, "personal-tools/finance"), { recursive: true });
+  await mkdir(config, { recursive: true });
+  installPlugin();
   const data = {
-    "main.beancount.md": ["accounts", "journal", "prices"].map(name => 'include "Finance/' + name + '.beancount.md"').join("\n"),
-    "Finance/accounts.beancount.md": [
+    "personal-tools/finance/categories.beancount.md": "",
+    "personal-tools/finance/main.beancount.md": ["accounts", "journal", "prices", "categories"].map(name => 'include "' + name + '.beancount.md"').join("\n"),
+    "personal-tools/finance/accounts.beancount.md": [
       "open Assets:Cash TRY", "open Equity:Initial", "open Expenses:Food",
       ...(measure ? [] : [
         'open Assets:Bank TRY\n  name: "Расчётный счёт"',
@@ -69,16 +61,16 @@ async function seed() {
         'open Income:Work:Salary\n  name: "Зарплата"',
       ]),
     ].map(text => "2020-01-01 " + text).join("\n"),
-    "Finance/prices.beancount.md": ["2020-01-01 price USD 35 TRY", "; Средние за закрытые месяцы · за 1 USD",
+    "personal-tools/finance/prices.beancount.md": ["2020-01-01 price USD 35 TRY", "; Средние за закрытые месяцы · за 1 USD",
       ...["50.24412 TRY", "82.076973 RUB", "1 USDT"].map(rate => lastMonth.toISOString().slice(0, 10) + " price USD " + rate), ""].join("\n"),
     ".obsidian/community-plugins.json": '["personal-tools"]',
   };
   const purchase = ' C "Кафе" "Обед\nи чай"\n  Assets:Cash  -35 TRY\n  Expenses:Food\n';
   const opening = '2024-01-02 * "Начало"\n  Assets:Cash  350 TRY\n  Equity:Initial\n';
-  data["Finance/journal.beancount.md"] = measure
+  data["personal-tools/finance/journal.beancount.md"] = measure
     ? Array.from({ length: 36500 }, (_, i) => dayOffset(Math.floor(i / 20) - 1824) + purchase).join("\n")
     : [opening, "2024-02-01" + purchase, "2024-02-01" + purchase].join("\n");
-  if (modulesOnly) data["Finance/journal.beancount.md"] += "\n" + dayOffset(0) + purchase + "\n" + dayOffset(0) + purchase;
+  if (modulesOnly) data["personal-tools/finance/journal.beancount.md"] += "\n" + dayOffset(0) + purchase + "\n" + dayOffset(0) + purchase;
   data["ordinary.md"] = "# Ordinary note\n";
   data["other.beancount.md"] = "# Another note\n";
   await Promise.all(Object.entries(data).filter(([path]) => !setup || path.startsWith(".obsidian/"))
@@ -178,7 +170,7 @@ async function verifyInvestment(ev, wait, capture, pressKey) {
   await capture("investment-settings");
   await ev(form + ".requestSubmit()");
   await wait(form + " === null && " + valuation);
-  const chart = await ev("app.vault.adapter.read('Finance/accounts.beancount.md')");
+  const chart = await ev("app.vault.adapter.read('personal-tools/finance/accounts.beancount.md')");
   const declaration = chart.match(/open Assets:Savings:Travel USD\n(?:[ \t]+[^\n]*\n)*/)?.[0] ?? "";
   assert.match(declaration, /name: "На путешествия"/);
   assert.match(declaration, /investment: TRUE/);
@@ -213,7 +205,7 @@ async function verifyInvestment(ev, wait, capture, pressKey) {
   await capture("investment-valuation");
   await ev(form + ".requestSubmit()");
   await wait(form + " === null");
-  const journal = await ev("app.vault.adapter.read('Finance/journal.beancount.md')");
+  const journal = await ev("app.vault.adapter.read('personal-tools/finance/journal.beancount.md')");
   assert.match(journal, new RegExp(dayOffset(-1) + ' \\* .*\\n\\s+Assets:Savings:Travel\\s+1234\\.56 USD\\n\\s+Equity:Finance:Revaluation\\s+-1234\\.56 USD'));
   assert.match(journal, new RegExp(dayOffset(0) + ' balance Assets:Savings:Travel\\s+1234\\.56 USD'));
   console.log("Инвестиции в Obsidian: скрытая настройка, отдельная группа в выборе счёта и переоценка 1 234,56 USD с проверкой остатка.");
@@ -221,8 +213,8 @@ async function verifyInvestment(ev, wait, capture, pressKey) {
 
 async function verifyDirectory(ev, wait, escape) {
   const form = dom(".finance-form-modal .finance-data-form");
-  const accountsFile = "app.vault.adapter.read('Finance/accounts.beancount.md')";
-  const journal = "app.vault.adapter.read('Finance/journal.beancount.md')";
+  const accountsFile = "app.vault.adapter.read('personal-tools/finance/accounts.beancount.md')";
+  const journal = "app.vault.adapter.read('personal-tools/finance/journal.beancount.md')";
   const before = await ev(journal);
   const fill = (field, value) => ev(`(() => {
     const label = Array.from(${form}.querySelectorAll("label")).find(node => node.textContent.trim() === ${JSON.stringify(field)});
@@ -267,7 +259,7 @@ async function verifyDirectory(ev, wait, escape) {
       await edit(row + JSON.stringify(newName) + ")");
       await fill("Название", "Локальная несохранённая правка");
       const external = (await ev(accountsFile)).replace(newName, "Имя после Sync");
-      await ev("app.vault.modify(app.vault.getAbstractFileByPath('Finance/accounts.beancount.md'), " + JSON.stringify(external) + ")");
+      await ev("app.vault.modify(app.vault.getAbstractFileByPath('personal-tools/finance/accounts.beancount.md'), " + JSON.stringify(external) + ")");
       await ev(form + ".requestSubmit()");
       await wait(dom(".finance-form-error") + "?.textContent.includes('Запись справочника изменилась')");
       assert.equal(await ev(form + ".querySelector('[data-initial-focus]').value"), "Локальная несохранённая правка");
@@ -379,7 +371,7 @@ async function verifyCurrentPeriods(ev, wait, before, open, pressKey, setZone) {
   const futureDate = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 2)).toISOString().slice(0, 10);
   const future = futureDate + ' * "Покупка в будущем месяце"\n  Assets:Cash  -70 TRY\n  Expenses:Food  70 TRY';
   const journal = before + "\n" + [...additions, transfer, future].join("\n\n") + "\n";
-  const write = text => ev("app.vault.modify(app.vault.getAbstractFileByPath('Finance/journal.beancount.md'), " + JSON.stringify(text) + ")");
+  const write = text => ev("app.vault.modify(app.vault.getAbstractFileByPath('personal-tools/finance/journal.beancount.md'), " + JSON.stringify(text) + ")");
   const recent = "document.querySelectorAll('.finance-home-expense')";
   await choose("month");
   await openPeriod();
@@ -629,8 +621,8 @@ async function verifyHistoryLayout(ev, wait, capture, resize) {
 }
 
 async function verifyMixedHistory({ ev, wait, capture, resize, pressKey, readJournal, journalFile, before }) {
-  const accountsFile = "app.vault.getAbstractFileByPath('Finance/accounts.beancount.md')";
-  const mainFile = "app.vault.getAbstractFileByPath('main.beancount.md')";
+  const accountsFile = "app.vault.getAbstractFileByPath('personal-tools/finance/accounts.beancount.md')";
+  const mainFile = "app.vault.getAbstractFileByPath('personal-tools/finance/main.beancount.md')";
   const accounts = await ev("app.vault.read(" + accountsFile + ")");
   const main = await ev("app.vault.read(" + mainFile + ")");
   const expenseColor = '2020-01-01 custom "finance-color" "operation" "expense" "#9D4C46" "#E8A89E"';
@@ -801,7 +793,7 @@ async function verifyMixedHistory({ ev, wait, capture, resize, pressKey, readJou
   await wait(contents("Ранний возврат продуктов"));
   assert.ok(await ev(entries + ".length") < 50);
   assert.deepEqual(await totals(), ["≈-43,33USD", "≈+74,29USD"]);
-  const priceFile = "app.vault.getAbstractFileByPath('Finance/prices.beancount.md')";
+  const priceFile = "app.vault.getAbstractFileByPath('personal-tools/finance/prices.beancount.md')";
   const prices = await ev("app.vault.read(" + priceFile + ")");
   await replace(priceFile, prices + "\n2020-01-01 price TRY 0.02 USD\n");
   await wait(expenses + "?.textContent.includes('Разные цены в книге')");
@@ -862,7 +854,7 @@ async function verifyThemes(ev, wait, capture, resize) {
   await ev("app.workspace.leftSplit.collapse();app.workspace.rightSplit.collapse()");
   let journalBeforeScreenshots;
   if (screenshots && !editorSearchOnly) {
-    journalBeforeScreenshots = await ev("app.vault.adapter.read('Finance/journal.beancount.md')");
+    journalBeforeScreenshots = await ev("app.vault.adapter.read('personal-tools/finance/journal.beancount.md')");
     const seedDate = dayOffset(-1);
     const demo = [
       [seedDate, '* "Пополнение счёта"', "  Assets:Bank  45000 TRY", "  Income:Work:Salary"],
@@ -872,13 +864,13 @@ async function verifyThemes(ev, wait, capture, resize) {
       [seedDate, '* "Резерв в долларах"', "  Assets:Savings:Emergency  2400 USD", "  Equity:Initial"],
       [seedDate, '* "Отложено на поездку"', "  Assets:Savings:Travel  850 USD", "  Equity:Initial"],
     ].map(([date, ...lines]) => date + " " + lines.join("\n")).join("\n\n");
-    await ev("app.vault.append(app.vault.getAbstractFileByPath('Finance/journal.beancount.md'), " + JSON.stringify("\n" + demo + "\n") + ")");
+    await ev("app.vault.append(app.vault.getAbstractFileByPath('personal-tools/finance/journal.beancount.md'), " + JSON.stringify("\n" + demo + "\n") + ")");
   }
   for (const theme of ["light", "dark"]) {
     const active = "document.body.classList.contains('theme-" + theme + "')";
     if (!(await ev(active))) await ev("app.commands.executeCommandById('theme:toggle-light-dark')");
     await wait(active);
-    await ev("app.workspace.getLeaf('tab').openFile(app.vault.getAbstractFileByPath('Finance/journal.beancount.md'))");
+    await ev("app.workspace.getLeaf('tab').openFile(app.vault.getAbstractFileByPath('personal-tools/finance/journal.beancount.md'))");
     const editor = "app.workspace.activeLeaf?.view?.session";
     await wait(editor);
     await ev(editor + ".toggleSearch()");
@@ -948,7 +940,7 @@ async function verify(call) {
     catch (error) { throw Error(error.message + " / " + await ev("document.body.innerText.slice(-550)")); }
   };
   const plugin = "window.app?.plugins?.plugins?.['personal-tools']";
-  // The module scenario exercises Markdown. Legacy scenarios also inspect the restored ItemView's internal state.
+  // The module scenario exercises Markdown. Other scenarios also inspect the restored ItemView's internal state.
   const open = `(async () => {
     const type = 'personal-tools-dashboard';
     let leaf = app.workspace.getLeavesOfType(type)[0];
@@ -978,7 +970,7 @@ async function verify(call) {
     console.log(file);
   };
   await call("Emulation.setFocusEmulationEnabled", { enabled: true }, session);
-  const vaultReady = plugin + " && app.workspace.layoutReady" + (setup ? "" : " && app.vault.getAbstractFileByPath('Finance/journal.beancount.md')");
+  const vaultReady = plugin + " && app.workspace.layoutReady" + (setup ? "" : " && app.vault.getAbstractFileByPath('personal-tools/finance/journal.beancount.md')");
   await wait("Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='Trust author and enable plugins') || " + plugin);
   await ev("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Trust author and enable plugins')?.click()");
   await wait(vaultReady);
@@ -996,24 +988,7 @@ async function verify(call) {
     await call("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 }, session);
   };
   if (modulesOnly) {
-    if (previousPlugin) {
-      const path = "Finance/journal.beancount.md";
-      const key = JSON.stringify(`personal-tools:source-drafts:${path}`);
-      const readJournal = `app.vault.adapter.read(${JSON.stringify(path)})`;
-      await wait(`app.commands.commands['personal-tools:open']`);
-      assert.equal(await ev(`Boolean(app.commands.commands['personal-tools:habits-open'])`), false);
-      const base = await ev(readJournal);
-      const drafts = [{ base, text: base + "; Тестовый черновик перед обновлением\n" }];
-      await ev(`app.saveLocalStorage(${key}, ${JSON.stringify(drafts)})`);
-      await ev(`(async () => { await app.plugins.disablePlugin('personal-tools'); })()`);
-      installPlugin();
-      await ev(`(async () => { await app.plugins.enablePlugin('personal-tools'); })()`);
-      await wait(`app.commands.commands['personal-tools:habits-open']`);
-      assert.deepEqual(await ev(`app.loadLocalStorage(${key})`), drafts);
-      assert.equal(await ev(readJournal), base);
-      console.log("Обновление с 0.6.0 сохранило тестовый финансовый черновик и журнал.");
-    }
-    await verifyModules(ev, wait, dayOffset(0), locale);
+    await verifyModules(ev, wait, dayOffset(0), locale, movePointer);
     return;
   }
   if (markdownOnly) {
@@ -1022,7 +997,7 @@ async function verify(call) {
     return;
   }
   if (editorSearchOnly) {
-    const path = "Finance/journal.beancount.md";
+    const path = "personal-tools/finance/journal.beancount.md";
     await ev(`app.workspace.getLeaf("tab").openFile(app.vault.getAbstractFileByPath(${JSON.stringify(path)}))`);
     await wait("app.workspace.activeLeaf?.view?.session?.editor?.state.doc.lines > 1");
     await verifyEditorSearch(ev, wait, pressKey);
@@ -1055,7 +1030,7 @@ async function verify(call) {
     const activeView = "app.workspace.activeLeaf?.view";
     const button = activeView + "?.contentEl.querySelector('.mod-cta')";
     const form = dom(".finance-form-modal .finance-data-form");
-    const noBook = "app.vault.getAbstractFileByPath('main.beancount.md') === null";
+    const noBook = "app.vault.getAbstractFileByPath('personal-tools/finance/main.beancount.md') === null";
     const openSetup = async () => {
       await call("Page.bringToFront", {}, session);
       const point = await ev(`(() => {
@@ -1077,12 +1052,12 @@ async function verify(call) {
     const firstAccount = byText(".finance-dashboard button", "Добавить первый счёт");
     await wait(firstAccount);
     assert.equal(await ev(noBook), false);
-    const accountsFile = "app.vault.adapter.read('Finance/accounts.beancount.md')";
+    const accountsFile = "app.vault.adapter.read('personal-tools/finance/accounts.beancount.md')";
     const accounts = await ev(accountsFile);
     assert.equal(accounts, "");
-    const journal = "app.vault.adapter.read('Finance/journal.beancount.md')";
+    const journal = "app.vault.adapter.read('personal-tools/finance/journal.beancount.md')";
     assert.equal(await ev(journal), "");
-    assert.equal(await ev("app.vault.adapter.read('Finance/prices.beancount.md')"), "");
+    assert.equal(await ev("app.vault.adapter.read('personal-tools/finance/prices.beancount.md')"), "");
     await ev(firstAccount + ".click()");
     await wait(form);
     await ev(`(() => {
@@ -1140,8 +1115,8 @@ async function verify(call) {
     assert.equal(await ev("financeQaFlowCalls"), 0, "Прямое открытие не рассчитывает итоги за всё время");
     assert.equal(await ev("document.querySelector('.finance-history-summary')?.hidden"), true);
     await ev("financeQaBook.historyCashFlow=financeQaFlow");
-    const readJournal = "app.vault.adapter.read('Finance/journal.beancount.md')";
-    const journalFile = "app.vault.getAbstractFileByPath('Finance/journal.beancount.md')";
+    const readJournal = "app.vault.adapter.read('personal-tools/finance/journal.beancount.md')";
+    const journalFile = "app.vault.getAbstractFileByPath('personal-tools/finance/journal.beancount.md')";
     await verifyMixedHistory({ ev, wait, capture, resize, pressKey, readJournal, journalFile, before: await ev(readJournal) });
     return;
   }
@@ -1158,7 +1133,7 @@ async function verify(call) {
     assert.equal(await ev("document.querySelectorAll('.finance-home [data-total=net]').length"), 1,
       "В обзоре есть разница доходов и расходов");
     await chooseCurrency(ev, wait, "TRY");
-    const before = await ev("app.vault.adapter.read('Finance/journal.beancount.md')");
+    const before = await ev("app.vault.adapter.read('personal-tools/finance/journal.beancount.md')");
     assert.equal(await ev("document.querySelector('.finance-home-range')?.tagName"), "BUTTON",
       "Диапазон обзора открывается доступной кнопкой");
     await verifyCurrentPeriods(ev, wait, before, open, pressKey, setZone);
@@ -1234,7 +1209,7 @@ async function verify(call) {
   const currency = dom(".finance-display-currency summary");
   const total = "document.querySelector('.finance-home-total')";
   const recent = "document.querySelectorAll('.finance-home-expense')";
-  const readJournal = "app.vault.adapter.read('Finance/journal.beancount.md')";
+  const readJournal = "app.vault.adapter.read('personal-tools/finance/journal.beancount.md')";
   const before = await ev(readJournal);
   assert.match(await ev(currency + ".textContent"), /USD/);
   assert.match(await ev(total + ".textContent"), /8(?:[,.]00)?\s*(?:USD|\$)/);
@@ -1253,9 +1228,9 @@ async function verify(call) {
   await chooseMonth(currentMonth);
   await chooseCurrency(ev, wait, "RUB");
   await wait(total + ".textContent.includes('457,4')");
-  const priceFile = "app.vault.getAbstractFileByPath('Finance/prices.beancount.md')";
+  const priceFile = "app.vault.getAbstractFileByPath('personal-tools/finance/prices.beancount.md')";
   const priorPrices = await ev("app.vault.read(" + priceFile + ")");
-  const journalFile = "app.vault.getAbstractFileByPath('Finance/journal.beancount.md')";
+  const journalFile = "app.vault.getAbstractFileByPath('personal-tools/finance/journal.beancount.md')";
   const purchase = dayOffset(0) + ' * "Покупка за 300 USD"\n  Assets:Cash  -10500 TRY @@ 300 USD\n  Expenses:Food  300 USD\n';
   await ev("app.vault.modify(" + journalFile + ", " + JSON.stringify(before + "\n" + purchase) + ")");
   const expensesMetric = "document.querySelector('.finance-home-spent')";
@@ -1323,7 +1298,7 @@ async function verify(call) {
   await ev(dom(".finance-home-rates-link") + ".click()");
   await wait(dom(".finance-rates"));
   await ev(byText(".finance-rates-actions button", "Открыть файл курсов") + ".click()");
-  await wait("app.workspace.activeLeaf?.view?.file?.path === 'Finance/prices.beancount.md' || app.workspace.activeLeaf?.view?.session?.editor?.state.doc.toString().includes('price USD 35 TRY')");
+  await wait("app.workspace.activeLeaf?.view?.file?.path === 'personal-tools/finance/prices.beancount.md' || app.workspace.activeLeaf?.view?.session?.editor?.state.doc.toString().includes('price USD 35 TRY')");
   await ev("app.workspace.activeLeaf.detach()");
   await ev(open);
   await showTab(ev, wait, "home");
@@ -1379,8 +1354,8 @@ async function verify(call) {
   assert.equal(await ev(entries + ".length"), 2);
   assert.equal(await ev(chips + ".textContent"), expectedFilters);
   await ev("(()=>{const field=document.querySelector('.finance-history-search');field.value='Ещё не применено';field.dispatchEvent(new Event('input',{bubbles:true}));})()");
-  await ev("app.vault.append(app.vault.getAbstractFileByPath('Finance/prices.beancount.md'),'; внешнее изменение\\n')");
-  await wait("document.querySelector('.finance-history-search').value==='Ещё не применено' && " + "app.workspace.activeLeaf.view.loaded?.files['Finance/prices.beancount.md'].includes('внешнее изменение')");
+  await ev("app.vault.append(app.vault.getAbstractFileByPath('personal-tools/finance/prices.beancount.md'),'; внешнее изменение\\n')");
+  await wait("document.querySelector('.finance-history-search').value==='Ещё не применено' && " + "app.workspace.activeLeaf.view.loaded?.files['personal-tools/finance/prices.beancount.md'].includes('внешнее изменение')");
   await ev(search + ".value='';" + search + ".dispatchEvent(new Event('input',{bubbles:true}))");
   const chip = dom(".finance-history-chip");
   const chipCount = await ev("document.querySelectorAll('.finance-history-chip').length");
@@ -1454,7 +1429,7 @@ async function verify(call) {
     // Screenshot-only balances must not change the investment scenario's starting book.
     const journalText = JSON.stringify(journalBeforeScreenshots);
     await ev(`app.vault.modify(${journalFile}, ${journalText})`);
-    await wait(`app.workspace.activeLeaf?.view?.loaded?.files['Finance/journal.beancount.md'] === ${journalText}`);
+    await wait(`app.workspace.activeLeaf?.view?.loaded?.files['personal-tools/finance/journal.beancount.md'] === ${journalText}`);
   }
   await verifyInvestment(ev, wait, capture, pressKey);
   console.log("280 TRY, 8,00 USD, 2 совпадения в феврале по счёту, категории и поиску, исходник на строке 10, фильтры сохранились.");

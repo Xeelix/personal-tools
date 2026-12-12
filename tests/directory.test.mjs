@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 export function testDirectory(engine) {
   const { paths, BookSnapshot, directoryCandidate } = engine;
   const files = {
-    [paths[0]]: paths.slice(1).map(path => 'include "' + path + '"').join("\n"),
+    [paths[4]]: "",
+    [paths[0]]: paths.slice(1).map(path => 'include "' + path.split('/').pop() + '"').join("\n"),
     [paths[1]]: [
       "; Ручной комментарий",
       "2025-01-01 open Assets:Cash USD, TRY",
@@ -48,9 +49,9 @@ export function testDirectory(engine) {
     currencies: "", date: "2025-01-03",
   };
   const category = directoryCandidate(archived, add);
-  assert.equal(category.path, paths[1]);
+  assert.equal(category.path, paths[4]);
   const complete = { ...archived, [category.path]: category.after };
-  assert.ok(category.after.startsWith(archive.after));
+  assert.ok(category.after.includes(add.account));
   assert.equal(catalogEntry(complete, add.account).label, "Продукты");
   assert.throws(() => directoryCandidate(complete, add));
   assert.throws(() => directoryCandidate(complete, { ...add, account: "Assets:Card" }), /раздел/i);
@@ -62,11 +63,9 @@ export function testDirectory(engine) {
   } finally {
     snapshot.free();
   }
-  const categoryPath = "Finance/categories.beancount.md";
-  assert.equal(directoryCandidate({ ...files, [categoryPath]: "" }, add).path, paths[1]);
+  const categoryPath = paths[4];
   const split = {
     ...files,
-    [paths[0]]: files[paths[0]] + '\ninclude "' + categoryPath + '"\n',
     [paths[1]]: files[paths[1]].replace("2025-01-01 open Income:Salary\r\n", ""),
     [categoryPath]: "2025-01-01 open Income:Salary\n",
   };

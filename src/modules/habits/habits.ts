@@ -41,8 +41,7 @@ export class Habits {
 
   get app() { return this.plugin.app; }
   get active() { return !this.lifetime.signal.aborted; }
-  get dashboardPath() { return this.customPath() || this.defaultDashboardPath; }
-  get defaultDashboardPath() { return `${this.prefs.folder}/${this.prefs.dashboardName}.md`; }
+  get dashboardPath() { return this.customPath(); }
 
   register() {
     const { plugin, app } = this;

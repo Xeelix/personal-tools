@@ -379,7 +379,6 @@ export class Dashboard extends ItemView implements FinanceSurface {
   getDisplayText() { return tf($ => $.dashboard.title); }
   getIcon() { return "wallet"; }
 
-  // Keep the legacy view inspection surface used by the Obsidian tests.
   get loaded() { return this.controller.loaded; }
   get rangeEditor() { return this.controller.rangeEditor; }
   get overviewSelection() { return this.controller.overviewSelection; }

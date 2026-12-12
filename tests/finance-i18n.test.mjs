@@ -49,7 +49,7 @@ test('book validation translates the diagnostic, not paths or resolution states'
     assert.deepEqual(resolveBookPaths(() => 'folder'), { kind: 'conflict', reason });
     assert.equal(resolveBookPaths(path => paths.includes(path) ? 'file' : undefined).main, paths[0]);
   }
-  const path = 'Finance/<Книга & Co>.beancount.md';
+  const path = 'personal-tools/finance/<Книга & Co>.beancount.md';
   assert.equal(tf($ => $.book.requiredInclude, { path }),
     `The main file must include ${path} exactly once. Add include "${path}".`);
 });

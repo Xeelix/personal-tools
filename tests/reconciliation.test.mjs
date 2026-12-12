@@ -4,7 +4,8 @@ import { loadLedger } from "../scripts/load-ledger.mjs";
 const { paths, batchCandidate, directoryCandidate, reconciliationPreview, inspect, BookSnapshot,
   investmentValuationCandidate, investmentValuationPreview, validateBook } = await loadLedger();
 const book = {
-  [paths[0]]: paths.slice(1).map(path => 'include "' + path + '"').join("\n"),
+  [paths[4]]: "",
+  [paths[0]]: paths.slice(1).map(path => 'include "' + path.split('/').pop() + '"').join("\n"),
   [paths[1]]: `2025-01-01 open Assets:Card TRY
 2025-01-01 open Assets:Other TRY
 2025-01-01 open Equity:Opening
@@ -28,8 +29,6 @@ assert.equal(reconciliationPreview(book, prefix, { ...reconcile, date: "2025-01-
 const expected = new Map([[reconcile.id, preview.bookBalance]]);
 assert.throws(() => batchCandidate(book, [...prefix, reconcile], expected), /расходится/);
 assert.throws(() => batchCandidate(book, [reconcile], expected), /Остаток изменился/);
-for (const reason of ["unaccounted", "revaluation"])
-  assert.throws(() => batchCandidate(book, [{ ...reconcile, reason }]), /старой корректировки/);
 
 const current = { ...reconcile, amount: "700", narration: 'Выписка "февраль"' };
 const matched = batchCandidate(book, [...prefix, current], expected);
@@ -68,10 +67,10 @@ assert.equal(first.accounts.path, paths[1]);
 assert.match(first.accounts.after, /2025-01-01 open Equity:Opening-Balances$/m);
 assert.match(first.after, /Equity:Opening-Balances  12\.75 TRY/);
 assert.doesNotMatch(first.after, / open /);
-const legacy = { ...fresh, [paths[1]]: fresh[paths[1]] + "\n2010-01-01 open Equity:Finance:Opening" };
-assert.equal(batchCandidate(legacy, [opening]).accounts, undefined);
-assert.match(batchCandidate(legacy, [opening]).after, /Equity:Finance:Opening  12\.75 TRY/);
-const restricted = { ...legacy, [paths[1]]: legacy[paths[1]] + "\n2010-01-01 open Equity:Opening-Balances USD" };
+const declaredOpening = { ...fresh, [paths[1]]: fresh[paths[1]] + "\n2010-01-01 open Equity:Finance:Opening" };
+assert.equal(batchCandidate(declaredOpening, [opening]).accounts, undefined);
+assert.match(batchCandidate(declaredOpening, [opening]).after, /Equity:Finance:Opening  12\.75 TRY/);
+const restricted = { ...declaredOpening, [paths[1]]: declaredOpening[paths[1]] + "\n2010-01-01 open Equity:Opening-Balances USD" };
 assert.match(batchCandidate(restricted, [opening]).after, /Equity:Finance:Opening  12\.75 TRY/);
 assert.throws(() => reconciliationPreview(book, [], { ...current, currency: "USD" }), /Валюта/);
 const declared = { ...fresh, [paths[1]]: first.accounts.after };

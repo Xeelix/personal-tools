@@ -1,6 +1,6 @@
 import { pad } from "./dates";
 import { i18n } from "../../i18n";
-import { DEFAULT_SETTINGS, UNIT_HOURS, UNIT_MINUTES, UNIT_PAGES } from "./constants";
+import { UNIT_HOURS, UNIT_MINUTES, UNIT_PAGES } from "./constants";
 import en from "./locales/en";
 import ru from "./locales/ru";
 
@@ -30,10 +30,6 @@ export function dateLabel(date: Date, style: "short" | "weekday" | "full" = "sho
   if (style === "full") return th($ => $.calendar.dateFull, { year: date.getFullYear(), month, day, weekday: dayName(date.getDay()) });
   if (style === "weekday") return th($ => $.calendar.dateWeekday, { month, day, weekday: dayName(date.getDay()) });
   return th($ => $.calendar.dateShort, { month, day });
-}
-
-export function dashboardTitle(name: string) {
-  return name === DEFAULT_SETTINGS.dashboardName ? th($ => $.dashboard.title) : name;
 }
 
 export function weekRangeLabel(start: Date, end: Date) {

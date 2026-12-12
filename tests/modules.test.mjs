@@ -8,6 +8,18 @@ const result = await build({
 const { ModuleSettings, activateModules, resolveLanguage, getLanguage, setLanguage, t, i18n } = await import("data:text/javascript;base64," + Buffer.from(result.outputFiles[0].text).toString("base64"));
 const makeStore = (saved, write = async () => {}) => ModuleSettings.load({ loadData: async () => saved, saveData: write });
 const empty = await makeStore(null);
+assert.equal(empty.dashboardPath("home"), "personal-tools/Home.md");
+assert.equal(empty.dashboardPath("finance"), "personal-tools/Finance.md");
+assert.equal(empty.dashboardPath("habits"), "personal-tools/Habits.md");
+let portable;
+const source = await makeStore({modules:{habits:{prefs:{folder:"Private",color:"#123456"}}}}, async data => { portable = data.paths; });
+await source.setDashboardPath("finance", "Notes/Budget.md");
+const target = await makeStore({paths: portable});
+assert.equal(target.dashboardPath("finance"), "Notes/Budget.md");
+assert.equal(target.habitsPrefs(), undefined);
+assert.deepEqual(portable, {finance: "Notes/Budget.md"});
+await source.setDashboardPath("finance", "");
+assert.equal(source.dashboardPath("finance"), "personal-tools/Finance.md");
 assert.equal(empty.enabled("finance"), true);
 assert.equal(empty.enabled("habits"), true);
 assert.equal(resolveLanguage("ru"), "ru");

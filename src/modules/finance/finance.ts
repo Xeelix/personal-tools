@@ -3,9 +3,9 @@ import {
   Notice,
   requestUrl,
   Plugin,
-  TFile, TFolder, Vault,
+  TFile, TFolder,
 } from "obsidian";
-import { bookFilePaths, bookPaths, bookPathsList, resolveBookPaths, type ActiveBookPaths, type Book, type DirectoryEdit } from "./book";
+import { paths as bookFilePaths, bookPaths, bookPathsList, resolveBookPaths, type ActiveBookPaths, type Book, type DirectoryEdit } from "./book";
 import { openDashboardNote } from "../../navigation";
 import { t } from "../../i18n";
 import { FinanceWidget } from "./widget";
@@ -384,15 +384,6 @@ export class Finance {
     if (!(file instanceof TFile)) throw Error(tf($ => $.book.fileMissing, { path: path }));
     return file;
   }
-  private hasLegacyOperations() {
-    const previous = this.app.vault.getAbstractFileByPath("Finance/operations");
-    let containsOperations = false;
-    if (previous instanceof TFolder) Vault.recurseChildren(previous, file => {
-      if (file instanceof TFile && file.extension === "beancount") containsOperations = true;
-    });
-    return containsOperations;
-  }
-
   private readonly setupHost = {
     kind: (path: string) => {
       const file = this.app.vault.getAbstractFileByPath(path);
@@ -406,7 +397,6 @@ export class Finance {
       await vault.create(path, source);
     },
     createFolder: async (path: string) => { await this.app.vault.createFolder(path); },
-    hasLegacyOperations: () => this.hasLegacyOperations(),
   };
 
   canCreateBook() { return canCreateBook(this.setupHost); }
@@ -429,16 +419,10 @@ export class Finance {
     return bookPathsList(selected).filter(path => this.setupHost.kind(path) === "file");
   }
 
-  private assertNoLegacyOperations() {
-    if (this.hasLegacyOperations()) throw Error(tf($ => $.commands.legacyOperationFiles));
-  }
-
   async read(): Promise<Book> {
-    this.assertNoLegacyOperations();
     const selected = this.activePaths();
     const paths = this.activeFiles(selected);
     const result = Object.fromEntries(await Promise.all(paths.map(async path => [path, await this.setupHost.read(path)])));
-    this.assertNoLegacyOperations();
     const current = this.activeFiles(this.activePaths());
     if (paths.length !== current.length || current.some(path => !Object.hasOwn(result, path)))
       throw Error(tf($ => $.commands.pathsChangedWhileReading));
@@ -522,7 +506,6 @@ export class Finance {
       read: () => this.read(),
       matchesPaths: files => {
         try {
-          this.assertNoLegacyOperations();
           const active = this.activeFiles(this.activePaths());
           return active.length === Object.keys(files).length && active.every(path => Object.hasOwn(files, path));
         } catch { return false; }
@@ -549,8 +532,7 @@ export class Finance {
       ctx.addChild(source.trim() ? new FinanceWidget(el, this, source) : new FinanceDashboardBlock(el, this));
     });
 
-    const isBookPath = (path: string) => bookFilePaths.some(p => p === path || p.startsWith(path + "/"))
-      || path === "Finance/operations" || path.startsWith("Finance/operations/");
+    const isBookPath = (path: string) => bookFilePaths.some(p => p === path || p.startsWith(path + "/"));
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     let refreshAfterLayout = false;
     const scheduleRefresh = () => {

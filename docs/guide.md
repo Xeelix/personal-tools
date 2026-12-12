@@ -38,8 +38,6 @@ The star marks the active rate per USD. The current rates view compares the book
 
 ## Files
 
-The standard book starts with `main.beancount.md` in the vault root. It includes `Finance/accounts.beancount.md`, `Finance/journal.beancount.md` and `Finance/prices.beancount.md`. `Finance/categories.beancount.md` is optional here.
-
-An existing `personal-tools/finance/` book keeps all five files together, including categories. Its main file uses relative paths such as `include "journal.beancount.md"`. Do not mix layouts: an incomplete or competing book blocks writes. Use plain Beancount without frontmatter or fenced code.
+The book lives in `personal-tools/finance/`. `main.beancount.md` includes `accounts.beancount.md`, `journal.beancount.md`, `prices.beancount.md` and `categories.beancount.md` using relative paths such as `include "journal.beancount.md"`. Incomplete books block writes. Use plain Beancount without frontmatter or fenced code.
 
 Open an active book file to edit it. The editor checks and saves after a pause. After an interrupted save, reopen the form and check whether the journal already contains the entry before retrying. Drafts are local. For competing edits, [compare both copies](recovery.md) before recording anything else.

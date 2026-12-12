@@ -1,8 +1,8 @@
-import { normalizePrefs } from "./modules/habits/settings";
+import { defaultPaths } from "./paths";
 import { validDashboardPath } from "./navigation";
 import { Notice, PluginSettingTab, Setting } from "obsidian";
 import type { Plugin } from "obsidian";
-import { defaultHomePath, defaultFinancePath, type DashboardId, moduleIds } from "./module-settings";
+import { type DashboardId, moduleIds } from "./module-settings";
 import type { ModuleId, ModuleSettings } from "./module-settings";
 import { t } from "./i18n";
 
@@ -15,17 +15,12 @@ export class PersonalToolsSettingsTab extends PluginSettingTab {
     plugin: Plugin,
     private readonly settings: ModuleSettings,
     private readonly state: ModuleState,
-    private readonly habits?: { openDashboard(): Promise<void>; readonly dashboardPath: string; readonly defaultDashboardPath: string },
+    private readonly habits?: { openDashboard(): Promise<void>; },
   ) { super(plugin.app, plugin); }
 
   private pathSetting(id: DashboardId) {
-    const fallback = (key: DashboardId) => {
-      if (key === "home") return defaultHomePath;
-      if (key === "finance") return defaultFinancePath;
-      const prefs = normalizePrefs(this.settings.habitsPrefs());
-      return `${prefs.folder}/${prefs.dashboardName}.md`;
-    };
-    const current = (key = id) => this.settings.dashboardPath(key) || fallback(key);
+    const fallback = (key: DashboardId) => defaultPaths[key];
+    const current = (key = id) => this.settings.dashboardPath(key);
     const title = id === "home" ? t($ => $.home.path) : t($ => $.settings.dashboardPath);
     const setting = new Setting(this.containerEl).setName(title)
       .setDesc(t($ => $.settings.dashboardHint));

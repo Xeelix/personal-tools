@@ -11,7 +11,8 @@ export async function testSyncRestore(engine, JournalSave) {
   const bundled = await build({ entryPoints: ["src/modules/finance/book-writes.ts"], bundle: true, format: "esm", write: false });
   const { BookWrites } = await import("data:text/javascript;base64," + Buffer.from(bundled.outputFiles[0].text).toString("base64"));
   const book = {
-    [paths[0]]: paths.slice(1).map(path => 'include "' + path + '"').join("\n"),
+    [paths[4]]: "",
+    [paths[0]]: paths.slice(1).map(path => 'include "' + path.split('/').pop() + '"').join("\n"),
     [accounts]: ["2025-01-01 open Assets:Card TRY", "2025-01-01 open Equity:Opening", "2025-01-01 open Expenses:Food"].join("\n"),
     [journal]: '2025-01-01 * "Начальный остаток"\n  Assets:Card 1000 TRY\n  Equity:Opening\n',
     [prices]: "2025-01-01 price USD 35 TRY\n",
@@ -66,7 +67,7 @@ export async function testSyncRestore(engine, JournalSave) {
   };
   try {
     const [a, b, restored] = ["device-a", "device-b", "restored"].map(makeDevice);
-    for (const device of [a, b, restored]) await mkdir(join(device.location, "Finance"), { recursive: true });
+    for (const device of [a, b, restored]) await mkdir(join(device.location, "personal-tools/finance"), { recursive: true });
     for (const path of paths) await writeFile(join(a.location, path), book[path]);
     await deliver(a, b);
     const receipt = await a.purchase("a", "350");

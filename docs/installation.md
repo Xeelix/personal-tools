@@ -20,7 +20,7 @@ Download the plugin ZIP from [Releases](https://github.com/Xeelix/personal-tools
 
 In **Settings → Personal Tools**, enable the modules you need. Reload the plugin after changing modules. Disabling a module leaves its files intact.
 
-The default home is `Personal Tools/Home.md`. Finance opens `Personal Tools/Finance.md`, and Habits opens `habits/Habits Dashboard.md`. These are views, not the records. Each page needs a distinct vault-relative `.md` path. An empty field restores its default. Changing a path does not move files. On first open, the plugin creates a missing page but never replaces an existing one. You can add [blocks](blocks.md) yourself.
+The default home is `personal-tools/Home.md`. Finance opens `personal-tools/Finance.md`, and Habits opens `personal-tools/Habits.md`. These are views, not the records. Each page needs a distinct vault-relative `.md` path. An empty field restores its default. Changing a path does not move files. On first open, the plugin creates a missing page but never replaces an existing one. You can add [blocks](blocks.md) yourself.
 
 ## Update or roll back
 

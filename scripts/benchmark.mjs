@@ -5,7 +5,8 @@ const { BookSnapshot, paths } = await loadLedger();
 
 function syntheticBook(transactions) {
   return {
-    [paths[0]]: paths.slice(1).map(path => 'include "' + path + '"').join("\n"),
+    [paths[4]]: "",
+    [paths[0]]: paths.slice(1).map(path => 'include "' + path.split('/').pop() + '"').join("\n"),
     [paths[1]]: [
       "2020-01-01 open Assets:Card TRY",
       "2020-01-01 open Expenses:Food",

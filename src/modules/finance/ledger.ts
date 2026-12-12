@@ -2,12 +2,11 @@ import { tf } from "./locale";
 import { initSync, parse, format, type DirectiveJson, type BeancountError, type CellValue, type FormatResult, type Ledger, type PositionValue } from "@rustledger/wasm";
 
 import { type Rates } from "./rates";
-import { bookPaths, canonicalOpening, categoriesPath, directoryRoots, openingAccounts, paths, shiftDay, reconciliationReasons, type Book, type DirectoryEdit, type ReconciliationReason } from "./book";
-import { accountOpenMetadata, assertValid, BookSnapshot, includesCategories, openBook, validDate, type HistoryCursor, type HistoryEntry } from "./book-snapshot";
+import { bookPaths, layout, canonicalOpening, directoryRoots, openingAccounts, shiftDay, reconciliationReasons, type Book, type DirectoryEdit } from "./book";
+import { accountOpenMetadata, assertValid, BookSnapshot, openBook, validDate } from "./book-snapshot";
 export { BookSnapshot } from "./book-snapshot";
-export { includesCategories } from "./book-snapshot";
 export type { AccountCatalog, AccountInfo, CapitalEstimate, HistoryCursor, HistoryEntry, HistoryFilter, HistoryPage } from "./book-snapshot";
-export { categoriesPath, paths, reconciliationReasons, type ReconciliationReason } from "./book";
+export { paths, reconciliationReasons, type ReconciliationReason } from "./book";
 export function initializeEngine(bytes: BufferSource) {
   initSync({ module: bytes });
 }
@@ -107,7 +106,7 @@ export type Entry = {
   received: string;
   narration: string;
   account: string;
-  reason?: ReconciliationReason;
+  reason?: "opening";
 };
 
 class OperationError extends Error {
@@ -144,7 +143,7 @@ export function change(entry: Entry) {
     if (!accountPath.test(account))
       throw Error(tf($ => $.validation.invalidAccountPath));
     return {
-      path: paths[1],
+      path: layout.accounts,
       text:
         date +
         " open " +
@@ -171,7 +170,7 @@ export function change(entry: Entry) {
     throw new OperationError("receivedCurrency", tf($ => $.validation.differentCurrency));
   const narration = statementDescription(entry);
   return {
-    path: paths[2],
+    path: layout.journal,
     text:
       date +
       " * " +
@@ -314,8 +313,8 @@ function reconciliationChange(files: Book, entry: DraftEntry, expected: Readonly
   const prior = expected?.get(entry.id);
   if (expected && (prior === undefined || subtractAmounts(preview.bookBalance, prior) !== "0"))
     throw new OperationError("amount", tf($ => $.validation.balanceChanged));
-  if (entry.reason && entry.reason !== "opening")
-    throw new OperationError("reason", tf($ => $.validation.legacyAdjustment));
+  if (entry.reason !== undefined && entry.reason !== "opening")
+    throw new OperationError("reason", tf($ => $.entry.recovery.corruptDraft));
   if ("counterparty" in result) {
     const { counterparty, accountsAfter } = result;
     if (preview.difference === "0")
@@ -535,7 +534,7 @@ export function directoryCandidate(files: Book, edit: DirectoryEdit) {
       source: "", target: "", amount: "", received: "", narration: "", receivedCurrency: "",
     });
     const selected = bookPaths(files);
-    path = edit.directory === "categories" && includesCategories(files[selected.main], selected) ? selected.categories : selected.accounts;
+    path = edit.directory === "categories" ? selected.categories : selected.accounts;
     if (!(path in files)) throw Error(tf($ => $.book.fileMissing, { path: path }));
     const name = directoryName(edit.name);
     const label = edit.name.trim() === account.split(":").at(-1) ? "" : "\n  name: " + name;
@@ -647,28 +646,4 @@ export function batchCandidate(files: Book, entries: readonly DraftEntry[], expe
     ledger.free();
   }
   return { path, before, after, lines, accounts };
-}
-
-// Compatibility for callers that request the original text alongside parsed history.
-export function transactionSources(files: Book, limit = Infinity) {
-  const snapshot = new BookSnapshot(files);
-  try {
-    const records: (Omit<HistoryEntry, "postings"> & { text: string; postings: string[] })[] = [];
-    let cursor: HistoryCursor | undefined;
-    while (records.length < limit) {
-      const page = snapshot.history({}, cursor, Math.min(50, limit - records.length));
-      for (const { summary: _summary, postings, ...address } of page.entries) {
-        const text = snapshot.sourceText(address.path, address.line);
-        records.push({
-          ...address, text, postings: postings.map(posting =>
-            posting.account + " · " + (posting.number !== null ? posting.number + " " + posting.currency : "")),
-        });
-      }
-      cursor = page.next;
-      if (!cursor) break;
-    }
-    return records;
-  } finally {
-    snapshot.free();
-  }
 }

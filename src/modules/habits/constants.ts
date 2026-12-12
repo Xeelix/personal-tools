@@ -1,3 +1,4 @@
+import { defaultPaths } from "../../paths";
 import type { Prefs } from "./types";
 
 // Stable unit IDs used by the English Markdown schema.
@@ -8,14 +9,13 @@ export const UNIT_PAGES = "pages";
 // Defaults
 
 export const DEFAULT_SETTINGS: Prefs = {
-  folder: "habits",
+  folder: defaultPaths.habitsFolder,
   color: "",
   weekStart: 1, // 0 = Sunday, 1 = Monday
   todayCollapsed: false,
   todayMode: "day",
   gridMode: "year",
   clickToToggle: true,
-  dashboardName: "Habits Dashboard",
   routineDir: "routine",
   habitsDir: "list",
   archiveDir: "archive",

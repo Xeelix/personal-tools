@@ -52,7 +52,6 @@ function interpret(row: Row, mode: DayMode): [DayValue, string] | undefined {
     return v === undefined || !Number.isFinite(v) ? undefined : [v || null, `quantity:${v}`];
   }
   if (mode.kind === 'items') {
-    if (raw && Number.isFinite(quantity(raw, 'hours'))) return [[], `legacy:${raw}`];
     const items = [...new Set(raw.split(/[,，、]/).map(s => s.trim()).filter(Boolean))];
     return [items, JSON.stringify([...items].sort())];
   }
@@ -99,7 +98,6 @@ function scan(text: string, mode: DayMode) {
     const match = body.match(/^(\ufeff? {0,3}[-*][ \t]*\[([xX ])\][ \t]*)(\d{4}-\d{2}-\d{2})(?=$|[ \t])([\s\S]*)$/);
     if (!match || !validDate(match[3])) continue;
     const row = { index: i, prefix: match[1], comment, payload: match[4], on: match[2] !== ' ' };
-    // An unchecked dated task with trailing text is ordinary Markdown, not a legacy skip marker.
     if (!row.on && row.payload.trim()) continue;
     const old = days.get(match[3]);
     const value = interpret(row, mode);

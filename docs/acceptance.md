@@ -32,6 +32,6 @@ npm run test:obsidian -- --modules
 npm run test:obsidian -- --modules --locale=en
 ```
 
-Other scenarios: `--history`, `--overview-months`, `--editor-search`, `--editor-routing`, `--markdown`, `--investment`, `--benchmark`. To test upgrading from 0.6.0 only, use `--modules-upgrade-from=/path/to/previous/personal-tools`. Narrow layouts do not substitute for a physical Android check.
+Other scenarios: `--history`, `--overview-months`, `--editor-search`, `--editor-routing`, `--markdown`, `--investment`, `--benchmark`. Narrow layouts do not substitute for a physical Android check.
 
 `npm run install:plugin -- "/path/to/test vault"` writes to the specified vault. Never point it at a working vault for tests. Check [installation](installation.md) from a clean directory and compare the ZIP with the three individual release assets. Test offline finance before shipping.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 export async function verifyEditorSearch(ev, wait, pressKey) {
-  const readJournal = "app.vault.adapter.read('Finance/journal.beancount.md')";
+  const readJournal = "app.vault.adapter.read('personal-tools/finance/journal.beancount.md')";
   const journal = await ev(readJournal);
   const matches = journal.split("Expenses:Food").length - 1;
   const ledgerEditor = "app.workspace.activeLeaf.view.contentEl";
@@ -74,7 +74,7 @@ export async function verifyOperations(ev, wait, pressKey) {
   const dialog = "document.querySelector('.finance-operation-modal .modal-content')";
   const field = name => `[data-focus="${name}"]`;
   const query = selector => dialog + "?.querySelector(" + JSON.stringify(selector) + ")";
-  const readJournal = "app.vault.adapter.read('Finance/journal.beancount.md')";
+  const readJournal = "app.vault.adapter.read('personal-tools/finance/journal.beancount.md')";
   const click = async selector => {
     await wait(query(selector));
     await ev(query(selector) + ".click()");
@@ -169,7 +169,7 @@ export async function verifyOperations(ev, wait, pressKey) {
   assert.match(await save(), /Покупка до замены по Sync/);
   const replacement = reconciled + '\n2025-01-02 * "Покупка с другого устройства"\n' +
     '  Assets:Cash  -20 TRY\n  Expenses:Food  20 TRY\n';
-  await ev(`app.vault.modify(app.vault.getAbstractFileByPath("Finance/journal.beancount.md"), ${JSON.stringify(replacement)})`);
+  await ev(`app.vault.modify(app.vault.getAbstractFileByPath("personal-tools/finance/journal.beancount.md"), ${JSON.stringify(replacement)})`);
   await click(".finance-input-footer .mod-cta");
   await wait("!" + dialog + "?.isConnected");
   await open();
@@ -186,7 +186,7 @@ export async function verifyOperations(ev, wait, pressKey) {
 }
 
 export async function verifyEditorRecovery(ev, wait) {
-  const path = "Finance/journal.beancount.md";
+  const path = "personal-tools/finance/journal.beancount.md";
   const read = "app.vault.adapter.read(" + JSON.stringify(path) + ")";
   const open = `(async () => {
     const path = ${JSON.stringify(path)};

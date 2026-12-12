@@ -42,8 +42,6 @@
 
 ## Файлы
 
-При создании книги `main.beancount.md` лежит в корне хранилища и подключает `Finance/accounts.beancount.md`, `Finance/journal.beancount.md` и `Finance/prices.beancount.md`. Файл `Finance/categories.beancount.md` в этом варианте необязателен.
-
-Если книга уже в `personal-tools/finance/`, все пять файлов, включая категории, должны лежать рядом. В главном файле нужны относительные пути, например `include "journal.beancount.md"`. Когда часть файлов отсутствует или остались две книги, запись блокируется. В файлах нужен чистый Beancount без YAML и блоков Markdown.
+Книга хранится в `personal-tools/finance/`. Файл `main.beancount.md` подключает `accounts.beancount.md`, `journal.beancount.md`, `prices.beancount.md` и `categories.beancount.md` по относительным путям, например `include "journal.beancount.md"`. Без полного набора запись блокируется. Используй чистый Beancount без YAML и блоков Markdown.
 
 Редактор файла проверяет и сохраняет изменения после паузы. Если сохранение прервалось, нужно снова открыть форму и проверить, нет ли уже операции в журнале. Черновик хранится на устройстве. При конфликте синхронизации сначала нужно [сравнить обе копии](recovery.md), а уже потом добавлять операции.

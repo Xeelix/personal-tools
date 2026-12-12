@@ -267,10 +267,9 @@ export class EditorSession {
       this.hintEngine = engine;
       const accountSource = !files || !selected || path === selected.accounts ? text : files[selected.accounts];
       const categorySource = !selected ? undefined : path === selected.categories ? text :
-        files && engine.includesCategories(files[selected.main], selected) ? files[selected.categories] : undefined;
+        files?.[selected.categories];
       this.useAccountSource(files && categorySource !== undefined ? accountSource + "\n" + categorySource : accountSource);
-      const isUnlinkedCategory = Boolean(files && selected && path === selected.categories && !engine.includesCategories(files[selected.main], selected));
-      const problems = files && !isUnlinkedCategory ? engine.diagnostics({ ...files, [path]: text }, path)
+      const problems = files ? engine.diagnostics({ ...files, [path]: text }, path)
         : engine.standaloneDiagnostics(text);
       this.show(problems);
       if (this.conflict) return;
@@ -293,9 +292,7 @@ export class EditorSession {
         };
         if (files) {
           await this.host.writes.process(files, path, update, latest => {
-            const current = bookPaths(latest);
-            const linked = path !== current.categories || engine.includesCategories(latest[current.main], current);
-            const errors = linked ? engine.diagnostics({ ...latest, [path]: text }, path) : engine.standaloneDiagnostics(text);
+            const errors = engine.diagnostics({ ...latest, [path]: text }, path);
             if (errors.length) {
               if (!obsolete()) this.show(errors);
               throw Error(describe(errors[0]));

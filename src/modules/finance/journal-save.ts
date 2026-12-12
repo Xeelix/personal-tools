@@ -15,7 +15,7 @@ type Pending = {
 };
 type Saved = { kind: "saved"; rows: Row[]; receipt: Receipt; after: string; afterLength?: number; proposed?: string; path?: string };
 type Stored = { kind: "draft"; rows: Row[] } | Pending | Saved;
-export type Review = { kind: "review"; rows: Row[]; source: string; proposed?: string; legacy?: boolean };
+export type Review = { kind: "review"; rows: Row[]; source: string; proposed?: string };
 export type InputState = { kind: "draft"; rows: Row[]; restored?: boolean } |
   { kind: "saved"; rows: Row[]; receipt: Receipt } | Review;
 
@@ -24,7 +24,6 @@ type LocalStorage = {
   saveLocalStorage(key: string, value: unknown): void;
 };
 const key = "personal-tools:operation-draft-v2";
-const legacyKey = "personal-tools:operation-draft-v1";
 const rowFields = ["id", "kind", "date", "account", "source", "target", "amount", "currency",
   "received", "receivedCurrency", "narration"] as const;
 const isDigest = (value: unknown) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
@@ -33,7 +32,7 @@ const isRows = (value: unknown): value is Row[] => Array.isArray(value) && value
   typeof row?.touched === "boolean" && row.entry &&
   rowFields.every(field => typeof row.entry[field] === "string") &&
   /^[a-f0-9]{32}$/.test(row.entry.id) &&
-  (row.entry.reason === undefined || ["opening", "unaccounted", "revaluation"].includes(row.entry.reason)) &&
+  (row.entry.reason === undefined || row.entry.reason === "opening") &&
   ["Расход", "Доход", "Возврат", "Перевод", "Обмен", "Сверка"].includes(row.entry.kind)) &&
   new Set(value.map(row => row.entry.id)).size === value.length;
 const isReceipt = (value: Receipt | undefined, rows: Row[]) => Array.isArray(value?.lines) &&
@@ -85,17 +84,16 @@ export class JournalSave {
     throw Error(tf($ => $.entry.recovery.corruptDraft));
   }
 
-  private write(state: Stored | null, storageKey = key) {
+  private write(state: Stored | null) {
     try {
-      this.storage.saveLocalStorage(storageKey, state);
-      if (JSON.stringify(this.storage.loadLocalStorage(storageKey) ?? null) !== JSON.stringify(state)) throw Error();
+      this.storage.saveLocalStorage(key, state);
+      if (JSON.stringify(this.storage.loadLocalStorage(key) ?? null) !== JSON.stringify(state)) throw Error();
     } catch {
       throw Error(tf($ => $.entry.recovery.draftStateSaveFailed));
     }
   }
 
   private clearDraft() {
-    if (this.storage.loadLocalStorage(legacyKey) != null) this.write(null, legacyKey);
     this.write(null);
     this.unsavedDraft = undefined;
   }
@@ -106,13 +104,7 @@ export class JournalSave {
     const stored = this.stored();
     if (this.unsavedDraft && (!stored || stored.kind === "draft"))
       return { kind: "draft", rows: this.unsavedDraft };
-    if (!stored) {
-      const legacy = this.storage.loadLocalStorage(legacyKey);
-      if (legacy == null) return { kind: "draft", rows: [] };
-      if (!isRows(legacy)) throw Error(tf($ => $.entry.recovery.corruptOldDraft));
-      if (!legacy.some(row => row.touched)) return { kind: "draft", rows: [] };
-      return { kind: "review", rows: legacy, legacy: true, source: await this.read() };
-    }
+    if (!stored) return { kind: "draft", rows: [] };
     if (stored.kind === "draft") return stored;
     const path = this.currentPath?.();
     const source = await this.read();
@@ -174,11 +166,7 @@ export class JournalSave {
 
   private requireDraft() {
     const stored = this.stored();
-    if (stored?.kind === "draft") return;
-    if (!stored) {
-      const legacy = this.storage.loadLocalStorage(legacyKey);
-      if (legacy == null || isRows(legacy) && !legacy.some(row => row.touched)) return;
-    }
+    if (!stored || stored.kind === "draft") return;
     throw Error(tf($ => $.entry.recovery.previousSaveUnverified));
   }
 
@@ -189,7 +177,6 @@ export class JournalSave {
     const rows = keep ? current.rows : [];
     if (rows.length) {
       this.write({ kind: "draft", rows });
-      if (current.legacy) this.write(null, legacyKey);
     } else this.clearDraft();
     return { kind: "draft", rows };
   }

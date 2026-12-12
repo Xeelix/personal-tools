@@ -1,13 +1,12 @@
 import { tf } from "./locale";
-import { categoriesPath, nestedBookFilePaths, paths, resolveBookPaths, type Book } from "./book";
-const [main, accounts, journal, prices] = paths;
-const folder = "Finance";
+import { baseFolder, financeFolder } from "../../paths";
+import { layout, paths, resolveBookPaths, type Book } from "./book";
 
+const { main } = layout;
+const children = paths.slice(1);
 const starter: Book = {
-  [main]: ['option "operating_currency" "USD"', ...paths.slice(1).map(path => 'include "' + path + '"'), ""].join("\n"),
-  [accounts]: "",
-  [journal]: "",
-  [prices]: "",
+  ...Object.fromEntries(children.map(path => [path, ""])),
+  [main]: ['option "operating_currency" "USD"', ...children.map(path => `include "${path.slice(financeFolder.length + 1)}"`), ""].join("\n"),
 };
 
 interface SetupHost {
@@ -15,26 +14,18 @@ interface SetupHost {
   read(path: string): Promise<string>;
   createFile(path: string, source: string, checkReady: () => void): Promise<void>;
   createFolder(path: string): Promise<void>;
-  hasLegacyOperations(): boolean;
 }
 
-export function canCreateBook(host: Pick<SetupHost, "kind" | "hasLegacyOperations">) {
-  return resolveBookPaths(host.kind).kind === "empty" && !host.hasLegacyOperations();
+export function canCreateBook(host: Pick<SetupHost, "kind">) {
+  return resolveBookPaths(host.kind).kind === "empty";
 }
 
 export async function createBook(host: SetupHost, validate: (files: Book) => void) {
-  if (host.hasLegacyOperations()) throw Error(tf($ => $.onboarding.legacyOperationFiles));
   const initial = resolveBookPaths(host.kind);
   if (initial.kind === "book") return;
   if (initial.kind === "conflict") throw Error(initial.reason);
   const staged = new Set<string>();
   const checkReady = () => {
-    if (nestedBookFilePaths.some(path => host.kind(path)))
-      throw Error(tf($ => $.book.multipleLocations));
-    if (host.kind(categoriesPath))
-      throw Error(tf($ => $.onboarding.categoriesFileAppeared));
-    if (host.hasLegacyOperations())
-      throw Error(tf($ => $.onboarding.legacyOperationFiles));
     for (const path of paths) {
       const kind = host.kind(path);
       if (kind === "folder") throw Error(tf($ => $.onboarding.folderAtPath, { path }));
@@ -45,13 +36,15 @@ export async function createBook(host: SetupHost, validate: (files: Book) => voi
 
   validate(starter);
   checkReady();
-  const kind = host.kind(folder);
-  if (kind === "file") throw Error(tf($ => $.onboarding.fileAtPath, { path: folder }));
-  if (!kind) {
-    try { await host.createFolder(folder); }
-    catch (error) { if (host.kind(folder) !== "folder") throw error; }
+  for (const folder of [baseFolder, financeFolder]) {
+    const kind = host.kind(folder);
+    if (kind === "file") throw Error(tf($ => $.onboarding.fileAtPath, { path: folder }));
+    if (!kind) {
+      try { await host.createFolder(folder); }
+      catch (error) { if (host.kind(folder) !== "folder") throw error; }
+    }
   }
-  for (const path of [accounts, journal, prices]) {
+  for (const path of children) {
     checkReady();
     await host.createFile(path, starter[path], checkReady);
     staged.add(path);

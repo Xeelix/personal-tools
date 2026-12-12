@@ -18,7 +18,7 @@ export function registerNavigation(
   const enabled = moduleIds.filter(id => active.has(id));
   if (!enabled.length) return;
 
-  addIcon(iconId, '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="19" height="19" rx="5"/><path d="M6.5 17V7h3a2.5 2.5 0 0 1 0 5h-3M14 7h5M16.5 7v10"/></svg>');
+  addIcon(iconId, '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100" fill="currentColor" stroke="none"><g transform="translate(6 0) skewX(-6)"><path class="pt-monogram" fill-rule="evenodd" d="M8 88V25Q8 12 21 12H40A25 25 0 0 1 40 62H28V74Q28 88 14 88ZM28 29V45H39A8 8 0 0 0 39 29Z"/><path class="pt-monogram" d="M66 52H94Q94 66 83 66H77V80Q77 91 66 91H60V66H48Q60 63 66 52Z"/></g></svg>');
   const openHome = async () => {
     try { await openDashboardNote(plugin.app, homePath(), homeTemplate(active)); }
     catch { new Notice(t($ => $.home.error)); }

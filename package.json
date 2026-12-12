@@ -1,6 +1,6 @@
 {
   "name": "personal-tools",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "scripts": {
     "test": "node --test tests/habits-records.test.mjs tests/habits-i18n.test.mjs tests/finance-i18n.test.mjs && node tests/run.mjs",

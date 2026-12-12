@@ -15,71 +15,67 @@ const fromZip = file => execFileSync("unzip", ["-p", archive, `${manifest.id}/${
 const main = fromZip("main.js").toString("utf8");
 const require = createRequire(import.meta.url);
 
-for (const legacyFilePresent of [false, true]) {
-  test(`release runs real WASM offline with a legacy file ${legacyFilePresent ? "present" : "absent"}`, async () => {
-    const wasm = await readFile(new URL("node_modules/@rustledger/wasm/rustledger_wasm_bg.wasm", root));
-    const views = new Map();
-    let binaryReads = 0;
-    const noop = () => {};
-    class Component {}
-    class Plugin extends Component {
-      manifest = { ...manifest, dir: `.obsidian/plugins/${manifest.id}` };
-      app = {
-        vault: {
-          adapter: { readBinary: async () => {
-            binaryReads++;
-            if (!legacyFilePresent) throw Error("No loose WASM in a BRAT install");
-            return wasm;
-          } },
-          on: noop,
-        },
-        workspace: { on: noop, onLayoutReady: noop },
-      };
-      loadData = async () => ({ modules: { habits: { enabled: false } } });
-      register = noop;
-      registerEvent = noop;
-      registerDomEvent = noop;
-      registerMarkdownCodeBlockProcessor = noop;
-      addCommand = noop;
-      addRibbonIcon = noop;
-      addSettingTab = noop;
-      registerView = (id, create) => views.set(id, create);
-    }
-    const obsidian = {
-      Plugin, Component, ItemView: Component, EditableFileView: Component, MarkdownRenderChild: Component,
-      Modal: Component, PluginSettingTab: Component, SuggestModal: Component, FuzzySuggestModal: Component,
-      getLanguage: () => "en", addIcon: noop,
+test("release runs embedded WASM offline", async () => {
+  const wasm = await readFile(new URL("node_modules/@rustledger/wasm/rustledger_wasm_bg.wasm", root));
+  const views = new Map();
+  let binaryReads = 0;
+  const noop = () => {};
+  class Component {}
+  class Plugin extends Component {
+    manifest = { ...manifest, dir: `.obsidian/plugins/${manifest.id}` };
+    app = {
+      vault: {
+        adapter: { readBinary: async () => {
+          binaryReads++;
+        } },
+        on: noop,
+      },
+      workspace: { on: noop, onLayoutReady: noop },
     };
-    const module = { exports: {} };
-    let decodes = 0;
-    runInNewContext(main, {
-      module,
-      require: id => {
-        if (id === "obsidian") return obsidian;
-        if (id === "@codemirror/state" || id === "@codemirror/view") return require(id);
-        assert.fail(`Unexpected runtime import: ${id}`);
-      },
-      window: {}, document: {}, setTimeout: noop, clearTimeout: noop, TextDecoder, TextEncoder, console,
-      atob: encoded => {
-        decodes++;
-        const decoded = atob(encoded);
-        assert.deepEqual(Buffer.from(decoded, "latin1"), wasm);
-        return decoded;
-      },
-    }, { filename: "main.js" });
-    const plugin = new module.exports.default();
-    await plugin.onload();
-    const { plugin: finance } = views.get("personal-tools-dashboard")({});
-    assert.equal(decodes, 0, "plugin startup must not decode WASM");
-    const request = finance.engine();
-    assert.equal(finance.engine(), request);
-    const engine = await request;
-    const rootBook = "2025-01-01 open Assets:Cash USD\n";
-    assert.deepEqual(Array.from(engine.accountDescriptions(rootBook).keys()), ["Assets:Cash"]);
-    assert.equal(binaryReads, 0, "the legacy WASM file must not be read");
-    assert.equal(decodes, 1);
-  });
-}
+    loadData = async () => ({ modules: { habits: { enabled: false } } });
+    register = noop;
+    registerEvent = noop;
+    registerDomEvent = noop;
+    registerMarkdownCodeBlockProcessor = noop;
+    addCommand = noop;
+    addRibbonIcon = noop;
+    addSettingTab = noop;
+    registerView = (id, create) => views.set(id, create);
+  }
+  const obsidian = {
+    Plugin, Component, ItemView: Component, EditableFileView: Component, MarkdownRenderChild: Component,
+    Modal: Component, PluginSettingTab: Component, SuggestModal: Component, FuzzySuggestModal: Component,
+    getLanguage: () => "en", addIcon: noop,
+  };
+  const module = { exports: {} };
+  let decodes = 0;
+  runInNewContext(main, {
+    module,
+    require: id => {
+      if (id === "obsidian") return obsidian;
+      if (id === "@codemirror/state" || id === "@codemirror/view") return require(id);
+      assert.fail(`Unexpected runtime import: ${id}`);
+    },
+    window: {}, document: {}, setTimeout: noop, clearTimeout: noop, TextDecoder, TextEncoder, console,
+    atob: encoded => {
+      decodes++;
+      const decoded = atob(encoded);
+      assert.deepEqual(Buffer.from(decoded, "latin1"), wasm);
+      return decoded;
+    },
+  }, { filename: "main.js" });
+  const plugin = new module.exports.default();
+  await plugin.onload();
+  const { plugin: finance } = views.get("personal-tools-dashboard")({});
+  assert.equal(decodes, 0, "plugin startup must not decode WASM");
+  const request = finance.engine();
+  assert.equal(finance.engine(), request);
+  const engine = await request;
+  const rootBook = "2025-01-01 open Assets:Cash USD\n";
+  assert.deepEqual(Array.from(engine.accountDescriptions(rootBook).keys()), ["Assets:Cash"]);
+  assert.equal(binaryReads, 0, "WASM must be embedded");
+  assert.equal(decodes, 1);
+});
 
 test("release ZIP contains only BRAT files with embedded licenses", async () => {
   const entries = execFileSync("unzip", ["-Z1", archive], { encoding: "utf8" }).trim().split("\n");

@@ -1,3 +1,4 @@
+import { defaultPaths } from "./paths";
 import { t } from "./i18n";
 
 export const moduleIds = ["finance", "habits"] as const;
@@ -9,8 +10,7 @@ const isData = (value: unknown): value is Data => value !== null && typeof value
 const record = (value: unknown): Data => isData(value) ? value : {};
 const version = 1;
 export type DashboardId = ModuleId | "home";
-export const defaultHomePath = "Personal Tools/Home.md";
-export const defaultFinancePath = "Personal Tools/Finance.md";
+const text = (v: unknown) => typeof v === "string" ? v.trim() : "";
 
 export class ModuleSettings {
   private queue: Promise<void> = Promise.resolve();
@@ -21,7 +21,7 @@ export class ModuleSettings {
     try {
       const raw = await storage.loadData();
       const data = record(raw);
-      if ((raw != null && !isData(raw)) || (data.modules !== undefined && !isData(data.modules))) {
+      if ((data.paths !== undefined && !isData(data.paths)) || (raw != null && !isData(raw)) || (data.modules !== undefined && !isData(data.modules))) {
         return new ModuleSettings(storage, {}, t($ => $.settings.invalid));
       }
       if (data.schemaVersion !== undefined && data.schemaVersion !== version) {
@@ -38,15 +38,11 @@ export class ModuleSettings {
   }
 
   dashboardPath(id: DashboardId): string {
-    if (id === "home") return typeof this.data.homePath === "string" && this.data.homePath || defaultHomePath;
-    const path = this.section(id).dashboardPath;
-    if (typeof path === "string" && path) return path;
-    return id === "finance" ? defaultFinancePath : "";
+    return text(record(this.data.paths)[id]) || defaultPaths[id];
   }
 
   setDashboardPath(id: DashboardId, path: string): Promise<void> {
-    if (id === "home") return this.save(() => ({ homePath: path.trim() || undefined }));
-    return this.update(id, { dashboardPath: path.trim() || undefined });
+    return this.save(() => ({ paths: { ...record(this.data.paths), [id]: path.trim() || undefined } }));
   }
 
   habitsPrefs(): unknown {

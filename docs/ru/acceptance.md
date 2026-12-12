@@ -32,6 +32,6 @@ npm run test:obsidian -- --modules
 npm run test:obsidian -- --modules --locale=en
 ```
 
-Другие сценарии: `--history`, `--overview-months`, `--editor-search`, `--editor-routing`, `--markdown`, `--investment`, `--benchmark`. Для проверки обновления именно с версии 0.6.0 есть `--modules-upgrade-from=/path/to/previous/personal-tools`. Узкое окно не заменяет проверку на Android.
+Другие сценарии: `--history`, `--overview-months`, `--editor-search`, `--editor-routing`, `--markdown`, `--investment`, `--benchmark`. Узкое окно не заменяет проверку на Android.
 
 `npm run install:plugin -- "/path/to/test vault"` записывает файлы в указанное хранилище. Для тестов нужна отдельная папка без личных данных. Перед релизом стоит проверить [установку](installation.md) с нуля, сравнить три отдельных файла с архивом и открыть финансы без интернета.

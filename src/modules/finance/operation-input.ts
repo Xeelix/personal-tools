@@ -39,7 +39,6 @@ const movement = (kind: OperationKind) => kind === "Перевод" || kind === 
 const nameOf = (path: string) => path.split(":").pop()?.replace(/-/g, " ") ?? "";
 const openingLabel = "Начальный остаток";
 const isOpening = (entry: DraftEntry) => entry.kind === "Сверка" && entry.reason === "opening";
-const legacyReconciliationReason = (entry: DraftEntry) => entry.kind === "Сверка" && !isOpening(entry) ? entry.reason : undefined;
 const operationValue = (entry: DraftEntry) => isOpening(entry) ? openingLabel : entry.kind;
 const kindKeys = {
   "Расход": "expense",
@@ -52,7 +51,6 @@ const kindKeys = {
 const operationLabel = (entry: DraftEntry) => isOpening(entry)
   ? tf($ => $.reconciliation.opening) : tf($ => $.kinds[kindKeys[entry.kind]]);
 const mismatchMessage = () => tf($ => $.entry.balanceMismatch);
-const legacyReconciliationMessage = () => tf($ => $.entry.legacyAdjustment);
 
 
 const rateFormat = numberFormat({ maximumSignificantDigits: 6 });
@@ -305,7 +303,6 @@ export class OperationInput extends Modal {
     const issue = this.catalogIssue(entry);
     if (issue) return issue.message;
     if (entry.kind === "Сверка") {
-      if (legacyReconciliationReason(entry)) return legacyReconciliationMessage();
       const preview = this.reconciliations.get(entry.id);
       if (preview?.key !== this.reconciliationKey(row) || !preview.value)
         return preview?.error ?? tf($ => $.entry.invalidActualBalance);
@@ -418,7 +415,7 @@ export class OperationInput extends Modal {
   private updateReconciliationPreview(element: HTMLElement, row: Row) {
     element.empty();
     const entry = row.entry;
-    if (this.state.kind !== "draft" || legacyReconciliationReason(entry) ||
+    if (this.state.kind !== "draft" ||
         !entry.source || !entry.currency || !/^-?\d{1,16}(?:[.,]\d{1,10})?$/.test(entry.amount.trim())) return;
     const index = this.rows.indexOf(row);
     const key = this.reconciliationKey(row);
@@ -663,9 +660,7 @@ export class OperationInput extends Modal {
 
   private renderReview(body: HTMLElement, state: Extract<InputState, {kind: "review"}>) {
     this.setTitle(tf($ => $.entry.verifySave));
-    body.createEl("p", { text: state.legacy
-      ? tf($ => $.entry.oldDraftWarning)
-      : tf($ => $.entry.unknownSaveOutcome) });
+    body.createEl("p", { text: tf($ => $.entry.unknownSaveOutcome) });
     body.createEl("p", { text: tf($ => $.entry.reviewProposedLines) });
     body.createEl("h3", { text: tf($ => $.entry.proposedTransactions) });
     const proposed = state.proposed ?? state.rows.filter(row => row.touched).map(({ entry }) => {
@@ -889,24 +884,10 @@ export class OperationInput extends Modal {
       case "Сверка": {
         account(area, "source", tf($ => $.entry.accountToReconcile));
         money(area);
-        const legacyReason = legacyReconciliationReason(entry);
-        if (legacyReason) {
-          const warning = area.createDiv({ cls: "finance-input-unit-hint" });
-          const reason = tf($ => $.reconciliation[legacyReason]);
-          warning.createSpan({ text: reason + ". " + legacyReconciliationMessage() });
-          const convert = warning.createEl("button", {
-            text: tf($ => $.entry.convertToReconciliation), attr: { type: "button", "data-focus": "convert-reconciliation" },
-          });
-          convert.onclick = () => {
-            this.edit(row, () => { entry.reason = undefined; });
-            this.render("date", true);
-          };
-        } else {
-          const description = isOpening(entry) ? tf($ => $.entry.openingHint) :
-            tf($ => $.entry.reconciliationHint);
-          area.createDiv({ cls: "finance-input-unit-hint", text: description });
-          area.createDiv({ cls: "finance-reconciliation-preview finance-exchange-preview", attr: { "aria-live": "polite" } });
-        }
+        const description = isOpening(entry) ? tf($ => $.entry.openingHint) :
+          tf($ => $.entry.reconciliationHint);
+        area.createDiv({ cls: "finance-input-unit-hint", text: description });
+        area.createDiv({ cls: "finance-reconciliation-preview finance-exchange-preview", attr: { "aria-live": "polite" } });
         break;
       }
       case "Перевод": {
@@ -1024,7 +1005,6 @@ export class OperationInput extends Modal {
         const issue = this.catalogIssue(entry);
         if (issue) throw new this.services.engine.BatchError(index, issue.message, issue.field);
         if (entry.kind === "Сверка") {
-          if (legacyReconciliationReason(entry)) throw new this.services.engine.BatchError(index, legacyReconciliationMessage());
           const preview = this.reconciliations.get(entry.id);
           if (!preview?.value || preview.key !== this.reconciliationKey(row))
             throw new this.services.engine.BatchError(index, preview?.error ?? tf($ => $.entry.checkBookBalance), "amount");

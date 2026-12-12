@@ -50,12 +50,11 @@ test("nested relative includes preserve vault paths through a write and reconcil
     writes.process({ ...files }, edit.path, update, engine.validateBook)));
   assert.equal(receipt.kind, "saved");
   assert.equal((await save.recover()).kind, "saved");
-  currentPath = engine.paths[2];
+  currentPath = `copy/${journal}`;
   // Even identical journal bytes in the other location cannot confirm this receipt.
   assert.equal((await save.recover()).kind, "review");
   engine.validateBook(files);
   assert.deepEqual(Object.keys(files), Object.keys(fixture));
-  assert.equal(engine.transactionSources(files)[0].path, journal);
   const book = new engine.BookSnapshot(files);
   try {
     assert.deepEqual(book.errors, []);
@@ -69,37 +68,33 @@ test("nested relative includes preserve vault paths through a write and reconcil
   } finally { book.free(); }
 });
 
-test("partial or competing locations cannot be opened or used for setup", async () => {
-  const [legacyMain, ...legacyChildren] = engine.paths;
-  const partial = { ...fixture };
-  delete partial[categories];
-  const legacy = { [legacyMain]: legacyChildren.map(path => `include "${path}"`).join("\n"),
-    ...Object.fromEntries(legacyChildren.map(path => [path, ""])) };
-  for (const files of [partial, { ...fixture, [legacyMain]: "" }, { ...legacy, [categories]: "" }, { ...fixture, ...legacy }]) {
-    const host = { kind: path => Object.hasOwn(files, path) ? "file" : undefined, hasLegacyOperations: () => false };
+test("incomplete books block setup and writes", async () => {
+  for (const path of Object.keys(fixture)) {
+    const files = { ...fixture };
+    delete files[path];
+    const host = { kind: name => Object.hasOwn(files, name) ? "file" : undefined };
     assert.equal(resolve(files).kind, "conflict");
     assert.equal(canCreateBook(host), false);
-    await assert.rejects(createBook(host, engine.validateBook), /неполный|обоих/i);
-    assert.throws(() => engine.batchCandidate(files, [entry]), /неполный|обоих/i);
+    await assert.rejects(createBook(host, engine.validateBook), /неполный/i);
+    assert.throws(() => engine.batchCandidate(files, [entry]), /неполный/i);
   }
   const missingInclude = { ...fixture, [main]: fixture[main].replace(`include "${names[2]}"\n`, "") };
   assert.throws(() => engine.batchCandidate(missingInclude, [entry]), /include "categories\.beancount\.md"/);
 });
 
-test("setup does not finish a legacy book if nested files arrive during setup", async () => {
+test("setup stops if a synced file appears", async () => {
   const files = {};
   const created = [];
   const host = {
-    kind: path => path === "Finance" ? "folder" : Object.hasOwn(files, path) ? "file" : undefined,
+    kind: path => ["personal-tools", "personal-tools/finance"].includes(path) ? "folder" : Object.hasOwn(files, path) ? "file" : undefined,
     read: async path => files[path],
     createFile: async (path, text) => {
       files[path] = text;
       created.push(path);
-      if (path === engine.paths[1]) files[accounts] = fixture[accounts];
+      if (path === accounts) files[journal] = fixture[accounts];
     },
-    hasLegacyOperations: () => false,
   };
-  await assert.rejects(createBook(host, engine.validateBook), /обоих/i);
-  assert.deepEqual(created, [engine.paths[1]]);
-  assert.equal(files[accounts], fixture[accounts]);
+  await assert.rejects(createBook(host, engine.validateBook), /файл/i);
+  assert.deepEqual(created, [accounts]);
+  assert.equal(files[journal], fixture[accounts]);
 });

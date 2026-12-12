@@ -17,9 +17,5 @@ Choose specific weekdays for a fixed schedule or a weekly count when the days ar
 
 ## Keep the history
 
-Archive a habit from its **⋯** menu to keep read-only history. Restoring brings the records back. By default, `habits/Habits Dashboard.md` is a view. The data lives under `habits/` in `list/`, `routine/` and `archive/`. Dates such as `07.12` are stored as `2025-12-07`. Changing the dashboard path does not move records.
-
-## Moving from the old plugin
-
-Finish pending imports before disabling the old plugin. Only one plugin should handle `habit` blocks. Check the data folder and block `folder` overrides. Legacy Korean property keys need manual conversion to English; leave names and entries intact. Personal Tools does not import settings, Apple Reminders logs or background scripts.
+Archive a habit from its **⋯** menu to keep read-only history. Restoring brings the records back. By default, `personal-tools/Habits.md` is a view. The data lives under `personal-tools/habits/` in `list/`, `routine/` and `archive/`. Dates such as `07.12` are stored as `2025-12-07`. Changing the dashboard path does not move records.
 

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 
 export async function verifyEditorRouting(ev, wait, clickAt) {
-  const root = "main.beancount.md";
+  const root = "personal-tools/finance/main.beancount.md";
   const source = `app.vault.adapter.read(${JSON.stringify(root)})`;
   const original = await ev(source);
   await ev("void (window.financeQaSourceLeaf = app.workspace.getLeaf(false))");
-  const title = "document.querySelector('.nav-file-title[data-path=\"main.beancount.md\"]')";
+  const title = "document.querySelector('.nav-file-title[data-path=\"personal-tools/finance/main.beancount.md\"]')";
   await wait(title);
   const point = await ev(`(() => {
     const rect = ${title}.getBoundingClientRect();
@@ -23,7 +23,7 @@ export async function verifyEditorRouting(ev, wait, clickAt) {
     await wait(`${leaf}.view.getViewType() === 'markdown' && ${leaf}.view.file?.path === ${JSON.stringify(path)}`);
   }
   await ev(`(async () => {
-    await ${leaf}.openFile(app.vault.getAbstractFileByPath('Finance/journal.beancount.md'));
+    await ${leaf}.openFile(app.vault.getAbstractFileByPath('personal-tools/finance/journal.beancount.md'));
     await ${leaf}.openFile(app.vault.getAbstractFileByPath('ordinary.md'));
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   })()`);
@@ -32,7 +32,7 @@ export async function verifyEditorRouting(ev, wait, clickAt) {
 }
 
 export async function verifyMarkdown(ev, wait, clickAt) {
-  const journal = "Finance/journal.beancount.md";
+  const journal = "personal-tools/finance/journal.beancount.md";
   const source = `app.vault.adapter.read(${JSON.stringify(journal)})`;
   await ev("app.internalPlugins.plugins['file-recovery'].instance.options.intervalMinutes=0");
   await ev(`app.vault.process(app.vault.getAbstractFileByPath(${JSON.stringify(journal)}), text => text + ${JSON.stringify("\n; recovery baseline\n")})`);

@@ -1,11 +1,9 @@
 import { DEFAULT_SETTINGS } from "./constants";
-import { safeFileName } from "./records";
 import { asRecord, folderValue } from "./storage";
 import type { Prefs } from "./types";
 
 export function normalizePrefs(saved: unknown): Prefs {
   const v = asRecord(saved), defaults = DEFAULT_SETTINGS;
-  const title = typeof v.dashboardName === "string" ? safeFileName(v.dashboardName) : "";
   const names = ["habitsDir", "archiveDir", "routineDir"] as const;
   const dirs = names.map(k => {
     const s = folderValue(v[k]);
@@ -21,7 +19,6 @@ export function normalizePrefs(saved: unknown): Prefs {
     todayMode: v.todayMode === "week" ? "week" : "day",
     gridMode: v.gridMode === "half" ? "half" : "year",
     clickToToggle: v.clickToToggle !== false,
-    dashboardName: title || defaults.dashboardName,
     habitsDir, routineDir, archiveDir,
     habitOrder: Array.isArray(v.habitOrder) ? v.habitOrder.filter(n => typeof n === "string") : [],
     modes: Object.fromEntries(Object.entries(asRecord(v.modes)).filter(([, m]) => m === "year" || m === "month")) as Record<string, string>,

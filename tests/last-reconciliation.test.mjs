@@ -4,7 +4,8 @@ import { loadLedger } from "../scripts/load-ledger.mjs";
 const { BookSnapshot, paths, batchCandidate } = await loadLedger();
 const [main, accounts, journal, prices] = paths;
 const book = {
-  [main]: paths.slice(1).map(path => 'include "' + path + '"').join("\n"),
+  [paths[4]]: "",
+  [main]: paths.slice(1).map(path => 'include "' + path.split('/').pop() + '"').join("\n"),
   [accounts]: `2025-01-01 open Assets:Card TRY, USD
 2025-01-01 open Assets:Cash TRY
 2025-01-01 open Liabilities:Loan TRY
@@ -17,7 +18,7 @@ const book = {
 `,
   [prices]: "",
 };
-const legacy = book[journal] + `
+const priorJournal = book[journal] + `
 2025-02-05 * "Сверка · Неучтённое движение"
   finance_reconcile: "unaccounted"
   Liabilities:Loan -12.50 TRY
@@ -28,7 +29,7 @@ const current = {
   id: "check", kind: "Сверка", date: "2025-02-15", source: "Liabilities:Loan",
   currency: "TRY", amount: "-12.50", narration: "Февраль",
 };
-const generated = batchCandidate({ ...book, [journal]: legacy }, [current]);
+const generated = batchCandidate({ ...book, [journal]: priorJournal }, [current]);
 const caseBook = {
   ...book,
   [journal]: generated.after + `

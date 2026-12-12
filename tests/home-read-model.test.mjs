@@ -10,7 +10,8 @@ export function testHomeReadModel({ BookSnapshot, paths, periodStart }) {
   Assets:Card  -1 TRY
   Assets:Cash  1 TRY`).join("\n\n");
   const files = {
-    [paths[0]]: paths.slice(1).map(path => 'include "' + path + '"').join("\n"),
+    [paths[4]]: "",
+    [paths[0]]: paths.slice(1).map(path => 'include "' + path.split('/').pop() + '"').join("\n"),
     [paths[1]]: ["Assets:Card", "Assets:Cash", "Assets:Lots", "Liabilities:Card",
       "Equity:Opening", "Income:Salary", "Expenses:Food", "Expenses:Fees"]
       .map(account => "2024-12-01 open " + account).join("\n"),

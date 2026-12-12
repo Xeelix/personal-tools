@@ -14,7 +14,6 @@ export interface Prefs {
   todayMode: "day" | "week";
   gridMode: "year" | "half";
   clickToToggle: boolean;
-  dashboardName: string;
   habitsDir: string;
   routineDir: string;
   archiveDir: string;

@@ -9,7 +9,7 @@ const { outputFiles } = await build({
       export { i18n, setLanguage } from './src/i18n';
       export { DEFAULT_SETTINGS, DASHBOARD_TEMPLATE } from './src/modules/habits/constants';
       export { fmtDurShort, fmtQty } from './src/modules/habits/format';
-      export { dashboardTitle, dateLabel, dateParts, weekRangeLabel, monthName, monthlyAmountGoal, th } from './src/modules/habits/locale';
+      export { dateLabel, dateParts, weekRangeLabel, monthName, monthlyAmountGoal, th } from './src/modules/habits/locale';
       export { readDays, rewriteDay } from './src/modules/habits/records';
       export { fmGet, fmSet, normalizeUnit } from './src/modules/habits/frontmatter';
       export { parseBlock } from './src/modules/habits/parse';
@@ -19,7 +19,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, format: 'esm',
 });
 const {
-  i18n, setLanguage, dashboardTitle, dateLabel, dateParts, weekRangeLabel, monthName, monthlyAmountGoal, th,
+  i18n, setLanguage, dateLabel, dateParts, weekRangeLabel, monthName, monthlyAmountGoal, th,
   DEFAULT_SETTINGS, DASHBOARD_TEMPLATE, fmtDurShort, fmtQty,
   fmGet, fmSet, normalizeUnit, parseBlock, readDays, rewriteDay,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
@@ -96,9 +96,8 @@ test('typed count selectors exercise English and Russian cardinal rules', async 
 test('calendar labels and built-in quantities follow the shared locale', async () => {
   const from = new Date(2026, 0, 26);
   const to = new Date(2026, 1, 1);
-  const name = DEFAULT_SETTINGS.dashboardName;
   await setLanguage('en');
-  assert.equal(dashboardTitle(name), 'Habits Dashboard');
+  assert.equal(th($ => $.dashboard.title), 'Habits Dashboard');
   assert.equal(weekRangeLabel(from, to), '26.01 – 01.02');
   assert.equal(weekRangeLabel(new Date(2025, 11, 29), new Date(2026, 0, 4)), '29.12.2025 – 04.01.2026');
   assert.equal(th($ => $.record.saved, dateParts(to)), 'Saved 01.02');
@@ -110,7 +109,7 @@ test('calendar labels and built-in quantities follow the shared locale', async (
   assert.equal(fmtDurShort(1.5), '1h30m');
   assert.equal(monthlyAmountGoal(monthName(2), '2 pages', 0), 'Feb · 2 pages/day');
   await setLanguage('ru');
-  assert.equal(dashboardTitle(name), 'Календарь привычек');
+  assert.equal(th($ => $.dashboard.title), 'Календарь привычек');
   assert.equal(weekRangeLabel(from, to), '26.01 – 01.02');
   assert.equal(weekRangeLabel(new Date(2025, 11, 29), new Date(2026, 0, 4)), '29.12.2025 – 04.01.2026');
   assert.equal(th($ => $.record.saved, dateParts(to)), 'Запись за 01.02 сохранена');
@@ -124,10 +123,9 @@ test('calendar labels and built-in quantities follow the shared locale', async (
 
 test('Markdown uses canonical English tokens without rewriting custom Unicode values', () => {
   assert.equal(DASHBOARD_TEMPLATE, '---\nhabit-dashboard: true\n---\n\n```habit\n```\n');
-  assert.equal(`${DEFAULT_SETTINGS.folder}/${DEFAULT_SETTINGS.dashboardName}.md`, 'habits/Habits Dashboard.md');
+  assert.equal(DEFAULT_SETTINGS.folder, 'personal-tools/habits');
   assert.deepEqual([DEFAULT_SETTINGS.habitsDir, DEFAULT_SETTINGS.routineDir, DEFAULT_SETTINGS.archiveDir], ['list', 'routine', 'archive']);
   const name = '나의 기록';
-  assert.equal(dashboardTitle(name), name);
   assert.deepEqual(parseBlock(`habit: ${name}\nview: day`), { habits: [name], view: 'day' });
   assert.deepEqual(parseBlock(`습관: ${name}\n보기: day`), {});
   const fm = { '단위': '쪽', '기간': 30 };

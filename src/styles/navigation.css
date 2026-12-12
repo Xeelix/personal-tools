@@ -1,3 +1,16 @@
+.clickable-icon:is(:hover, :focus) .pt-monogram {
+  fill: #b398ff;
+}
+.clickable-icon:is(:hover, :focus) .pt-monogram:last-child {
+  fill: #faf9ff;
+}
+.theme-light .clickable-icon:is(:hover, :focus) .pt-monogram {
+  fill: #7144cd;
+}
+.theme-light .clickable-icon:is(:hover, :focus) .pt-monogram:last-child {
+  fill: #312344;
+}
+
 .pt-navigation {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));

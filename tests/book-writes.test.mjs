@@ -10,7 +10,8 @@ export async function testBookWrites({ paths, diagnostics, validateBook, BookSna
   );
   const [, accounts, journal, prices] = paths;
   const initial = {
-    [paths[0]]: paths.slice(1).map(path => 'include "' + path + '"').join("\n"),
+    [paths[4]]: "",
+    [paths[0]]: paths.slice(1).map(path => 'include "' + path.split('/').pop() + '"').join("\n"),
     [accounts]: "2025-01-01 open Assets:Card TRY\n2025-01-01 open Expenses:Food\n",
     [journal]: "",
     [prices]: "",
@@ -175,7 +176,7 @@ export async function testBookWrites({ paths, diagnostics, validateBook, BookSna
   assert.equal(processed, false);
   files = { ...initial };
   const checkPaths = new BookWrites({ read, matchesPaths: snapshot => Object.keys(snapshot).every(path => path in files) && Object.keys(files).every(path => path in snapshot),
-    async process(path, update) { files["Finance/categories.beancount.md"] = ""; files[path] = update(files[path]); return files[path]; } });
+    async process(path, update) { delete files[paths[4]]; files[path] = update(files[path]); return files[path]; } });
   await assert.rejects(checkPaths.process(await read(), journal, () => "wrong", () => {}), error => error instanceof BookWriteConflict && !error.committed);
   assert.equal(files[journal], initial[journal]);
   console.log("Проверены очередь записи, E1003 и архив при Sync, сохранность исторических проводок и результат записи журнала.");

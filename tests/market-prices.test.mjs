@@ -3,7 +3,8 @@ import { loadLedger } from "../scripts/load-ledger.mjs";
 
 const { paths, BookSnapshot, formatEstimate, exchangeQuote, historyRates, displayExchangeDifference } = await loadLedger();
 const base = {
-  [paths[0]]: paths.slice(1).map(path => 'include "' + path + '"').join("\n"),
+  [paths[4]]: "",
+  [paths[0]]: paths.slice(1).map(path => 'include "' + path.split('/').pop() + '"').join("\n"),
   [paths[1]]: "2025-01-01 open Assets:Cash\n2025-01-01 open Equity:Opening",
   [paths[2]]: `2025-03-01 * "Начало"
   Assets:Cash  50 TRY
