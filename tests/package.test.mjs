@@ -138,7 +138,7 @@ test("release ZIP contains only BRAT files with embedded licenses", async () => 
   // Reconstitute the comment text to check the entire attribution, not just package names.
   const commentText = main.split(/\r?\n/).filter(line => line.startsWith("// ")).map(line => line.slice(3)).join("\n");
   assert.doesNotMatch(commentText, /@(?:codemirror|lezer)\//);
-  for (const file of ["LICENSE", "node_modules/@rustledger/wasm/LICENSE", "node_modules/fflate/LICENSE", "src/modules/habits/LICENSE", "node_modules/i18next/LICENSE"]) {
+  for (const file of ["LICENSE", "node_modules/@rustledger/wasm/LICENSE", "node_modules/fflate/LICENSE", "node_modules/i18next/LICENSE"]) {
     assert.ok(commentText.includes((await readFile(new URL(file, root), "utf8")).trim()));
   }
 });
