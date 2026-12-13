@@ -53,25 +53,25 @@ assert.equal(reconciliationPreview(hierarchy, [], parent).bookBalance, "1005");
 assert.match(batchCandidate(hierarchy, [parent]).after, /2025-03-01 balance Assets:Card 1005 TRY/);
 const opening = { ...reconcile, reason: "opening", source: "Assets:Other", amount: "-12,75" };
 const adjusted = batchCandidate(book, [opening]);
-assert.match(adjusted.after, /Assets:Other  -12\.75 TRY\n  Equity:Opening  12\.75 TRY/);
+assert.match(adjusted.after, /Assets:Other {2}-12\.75 TRY\n {2}Equity:Opening {2}12\.75 TRY/);
 assert.equal(adjusted.accounts, undefined);
 assert.throws(() => batchCandidate(book, [opening, opening]), /уже есть проводки/);
 assert.throws(() => batchCandidate(book, [opening, { ...opening, date: "2025-01-15" }]), /уже есть начальный остаток/);
 assert.throws(() => batchCandidate(book, [{ ...opening, amount: "0" }]), /Проводка не требуется/);
 assert.equal(reconciliationPreview(hierarchy, [], { ...opening, source: "Assets:Card", currency: "USD" }).bookBalance, "0");
 const laterPurchase = { ...entry, source: opening.source, date: "2025-02-02" };
-assert.match(batchCandidate(book, [laterPurchase, opening]).after, /Assets:Other  -12\.75 TRY/);
+assert.match(batchCandidate(book, [laterPurchase, opening]).after, /Assets:Other {2}-12\.75 TRY/);
 const fresh = { ...book, [paths[1]]: book[paths[1]].replace("2025-01-01 open Equity:Opening\n", ""), [paths[2]]: "" };
 const first = batchCandidate(fresh, [opening]);
 assert.equal(first.accounts.path, paths[1]);
 assert.match(first.accounts.after, /2025-01-01 open Equity:Opening-Balances$/m);
-assert.match(first.after, /Equity:Opening-Balances  12\.75 TRY/);
+assert.match(first.after, /Equity:Opening-Balances {2}12\.75 TRY/);
 assert.doesNotMatch(first.after, / open /);
 const declaredOpening = { ...fresh, [paths[1]]: fresh[paths[1]] + "\n2010-01-01 open Equity:Finance:Opening" };
 assert.equal(batchCandidate(declaredOpening, [opening]).accounts, undefined);
-assert.match(batchCandidate(declaredOpening, [opening]).after, /Equity:Finance:Opening  12\.75 TRY/);
+assert.match(batchCandidate(declaredOpening, [opening]).after, /Equity:Finance:Opening {2}12\.75 TRY/);
 const restricted = { ...declaredOpening, [paths[1]]: declaredOpening[paths[1]] + "\n2010-01-01 open Equity:Opening-Balances USD" };
-assert.match(batchCandidate(restricted, [opening]).after, /Equity:Finance:Opening  12\.75 TRY/);
+assert.match(batchCandidate(restricted, [opening]).after, /Equity:Finance:Opening {2}12\.75 TRY/);
 assert.throws(() => reconciliationPreview(book, [], { ...current, currency: "USD" }), /Валюта/);
 const declared = { ...fresh, [paths[1]]: first.accounts.after };
 assert.equal(batchCandidate(declared, [opening]).after, first.after);
@@ -89,7 +89,7 @@ assert.equal(earlierPreview.bookBalance, "0");
 const earlierEdit = batchCandidate(withEarlierAccount, [earlierOpening], new Map([[earlierOpening.id, "0"]]));
 assert.equal(earlierEdit.accounts.after,
   earlierAccount.after.replace("2025-01-01 open Equity:Opening-Balances", "2024-12-01 open Equity:Opening-Balances"));
-assert.match(earlierEdit.after.slice(first.after.length), /Assets:Cash  75\.25 USD\n  Equity:Opening-Balances  -75\.25 USD/);
+assert.match(earlierEdit.after.slice(first.after.length), /Assets:Cash {2}75\.25 USD\n {2}Equity:Opening-Balances {2}-75\.25 USD/);
 const backdated = { ...withEarlierAccount, [paths[1]]: earlierEdit.accounts.after };
 assert.equal(batchCandidate(backdated, [earlierOpening]).accounts, undefined);
 assert.equal(batchCandidate(backdated, [earlierOpening]).after, earlierEdit.after);
@@ -138,7 +138,7 @@ assert.equal(investmentValuationPreview(portfolio, { ...quote, amount: undefined
 const valued = investmentValuationCandidate(portfolio, quote, valuation.bookBalance);
 assert.equal(valued.path, paths[2]);
 assert.equal(valued.before, portfolio[paths[2]]);
-assert.match(valued.after, /open Equity:Finance:Revaluation\n\n2025-02-28 \* "Переоценка инвестиций"\n  Assets:Broker  60\.45 TRY\n  Equity:Finance:Revaluation  -60\.45 TRY\n\n2025-03-01 balance Assets:Broker 1210\.45 TRY/);
+assert.match(valued.after, /open Equity:Finance:Revaluation\n\n2025-02-28 \* "Переоценка инвестиций"\n {2}Assets:Broker {2}60\.45 TRY\n {2}Equity:Finance:Revaluation {2}-60\.45 TRY\n\n2025-03-01 balance Assets:Broker 1210\.45 TRY/);
 const recorded = { ...portfolio, [paths[2]]: valued.after };
 const snapshot = new BookSnapshot(recorded);
 try {
@@ -176,7 +176,7 @@ const laterValuation = investmentValuationPreview(recorded, later);
 const laterEdit = investmentValuationCandidate(recorded, later, laterValuation.bookBalance);
 assert.equal(laterValuation.difference, "-10.45");
 assert.equal(laterEdit.after.match(/open Equity:Finance:Revaluation/g).length, 1);
-assert.match(laterEdit.after, /Assets:Broker  -10\.45 TRY\n  Equity:Finance:Revaluation  10\.45 TRY/);
+assert.match(laterEdit.after, /Assets:Broker {2}-10\.45 TRY\n {2}Equity:Finance:Revaluation {2}10\.45 TRY/);
 
 const earlierBroker = directoryCandidate(recorded, {
   kind: "add", directory: "accounts", account: "Assets:BrokerTwo", name: "BrokerTwo",

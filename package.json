@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/build.mjs --watch",
-    "lint": "eslint src manifest.json --max-warnings 0",
+    "lint": "eslint src manifest.json \"*.mjs\" \"scripts/**/*.mjs\" \"tests/**/*.mjs\" --max-warnings 0",
     "lint:fix": "npm run lint -- --fix",
     "lint:css": "stylelint \"src/**/*.css\" --max-warnings 0",
     "lint:css:fix": "npm run lint:css -- --fix",
@@ -37,6 +37,7 @@
     "@codemirror/search": "6.7.3",
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.43.13",
+    "@eslint/js": "9.39.5",
     "esbuild": "0.28.2",
     "eslint": "9.39.5",
     "eslint-plugin-obsidianmd": "0.6.0",

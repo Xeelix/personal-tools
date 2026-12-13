@@ -51,7 +51,7 @@ export function testDirectory(engine) {
   const archived = { ...renamed, [archive.path]: archive.after };
   const archivedCash = catalogEntry(archived, cash.account);
   assert.equal(archivedCash.archived, true);
-  assert.match(archive.after, /open Assets:Cash USD, TRY\r\n  archived: TRUE\r\n/);
+  assert.match(archive.after, /open Assets:Cash USD, TRY\r\n {2}archived: TRUE\r\n/);
   const restored = directoryCandidate(archived, { kind: "archive", account: cash.account, expected: archivedCash, archived: false });
   assert.equal(catalogEntry({ ...archived, [restored.path]: restored.after }, cash.account).archived, false);
   const add = {
@@ -97,7 +97,7 @@ export function testDirectory(engine) {
   const broker = { ...add, directory: "accounts", account: "Assets:Broker", name: "Broker",
     currencies: "RUB", investment: true };
   const addedBroker = directoryCandidate(files, broker);
-  assert.match(addedBroker.after, /open Assets:Broker RUB\r\n  investment: TRUE\r\n$/);
+  assert.match(addedBroker.after, /open Assets:Broker RUB\r\n {2}investment: TRUE\r\n$/);
   assert.doesNotMatch(addedBroker.after, /name: "Broker"/);
   const withBroker = { ...files, [paths[1]]: addedBroker.after.replace("investment: TRUE", "investment: TRUE  ; сохранить") };
   const catalogBroker = catalogEntry(withBroker, broker.account);
@@ -105,7 +105,7 @@ export function testDirectory(engine) {
   const ordinaryBroker = { kind: "rename", account: broker.account, name: "Брокер",
     expected: catalogBroker, investment: false };
   const changedBroker = directoryCandidate(withBroker, ordinaryBroker);
-  assert.match(changedBroker.after, /open Assets:Broker RUB\r\n  name: "Брокер"\r\n  ; сохранить\r\n$/);
+  assert.match(changedBroker.after, /open Assets:Broker RUB\r\n {2}name: "Брокер"\r\n {2}; сохранить\r\n$/);
   const ordinary = { ...withBroker, [paths[1]]: changedBroker.after };
   assert.equal(catalogEntry(ordinary, broker.account).investment, false);
   assert.throws(() => directoryCandidate(ordinary, ordinaryBroker), /изменилась/);

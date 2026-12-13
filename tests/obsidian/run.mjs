@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -29,7 +29,6 @@ const vault = join(root, "book");
 const profile = join(root, "profile");
 const config = join(vault, ".obsidian");
 const binary = process.env.OBSIDIAN_BINARY || "/Applications/Obsidian.app/Contents/MacOS/Obsidian";
-const installedPlugin = join(config, "plugins", "personal-tools");
 const installer = fileURLToPath(new URL("../../scripts/build.mjs", import.meta.url));
 const installPlugin = () => execFileSync(process.execPath, [installer, "--install", vault]);
 let child;

@@ -258,8 +258,8 @@ try {
   assert.equal(first.entries[0].flag, "C");
   assert.equal(first.entries[0].path, paths[2]);
   assert.match(snapshot.sourceText(paths[2], 12), /C "КАФЕ" "Покупка/);
-  assert.match(snapshot.sourceText(paths[2], 7), /Expenses:Food  35 TRY/);
-  assert.doesNotMatch(snapshot.sourceText(paths[2], 12), /Expenses:Food  35 TRY/);
+  assert.match(snapshot.sourceText(paths[2], 7), /Expenses:Food {2}35 TRY/);
+  assert.doesNotMatch(snapshot.sourceText(paths[2], 12), /Expenses:Food {2}35 TRY/);
   for (const search of ['" OR 1=1 --', "\\путь", ".*", "[", "'])"])
     assert.equal(snapshot.history({ search }).entries.length, 0);
   assert.equal(snapshot.history({ search: "кафе" }).entries.length, 2);
@@ -421,7 +421,7 @@ console.log("Проверены страницы WASM, адреса одинак
 const russian = candidate(files, { ...initial, kind: "Новый счёт", account: "Assets:Банк:Карта", currency: "TRY, USD" });
 const ruFiles = { ...files, [russian.path]: russian.after };
 const purchase = candidate(ruFiles, { ...initial, source: "Assets:Банк:Карта" });
-assert.match(purchase.after, /Assets:Банк:Карта  -0.11 TRY/);
+assert.match(purchase.after, /Assets:Банк:Карта {2}-0.11 TRY/);
 
 const JournalSave = await testJournalRecovery(batch, batches);
 await testBookWrites(engine);

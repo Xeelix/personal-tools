@@ -153,7 +153,7 @@ export async function verifyOperations(ev, wait, pressKey) {
   const journal = await save();
   const purchase = String(journal).split("\n").findIndex(line => line.includes('"Покупка из тестовой формы"'));
   assert.ok(purchase >= 0);
-  assert.match(journal, /Assets:Cash  -35 TRY\n  Expenses:Food  35 TRY/);
+  assert.match(journal, /Assets:Cash {2}-35 TRY\n {2}Expenses:Food {2}35 TRY/);
   await openReceipt(purchase + 1);
   await verifyEditorSearch(ev, wait, pressKey);
   await ev("app.commands.commands['personal-tools:open'].callback()");

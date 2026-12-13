@@ -103,7 +103,7 @@ export async function testSyncRestore(engine, JournalSave) {
     assert.equal(review.kind, "review");
     assert.equal(review.source, external);
     assert.equal(review.rows[0].entry.id, "c".repeat(32));
-    assert.match(review.proposed, /Assets:Card  -10 TRY/);
+    assert.match(review.proposed, /Assets:Card {2}-10 TRY/);
     assert.deepEqual(await restart.resolve(review, true), { kind: "draft", rows: review.rows });
     assert.equal((await a.read())[journal], external);
     await verify(a, "595", 4);
