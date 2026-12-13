@@ -291,16 +291,14 @@
   color: var(--text-normal);
 }
 
-.finance-operation-modal .finance-input-field :is(input, select),
-.finance-dashboard .finance-form :is(input, select) {
+.finance-operation-modal .finance-input-field :is(input, select) {
   border: 1px solid color-mix(in srgb, var(--text-normal) 14%, transparent);
   border-radius: var(--input-radius, var(--radius-s));
   box-shadow: none;
   outline: none;
 }
 
-.finance-operation-modal .finance-input-field :is(input, select):focus,
-.finance-dashboard .finance-form :is(input, select):focus {
+.finance-operation-modal .finance-input-field :is(input, select):focus {
   border-color: var(--interactive-accent);
   box-shadow: none;
   outline: none;

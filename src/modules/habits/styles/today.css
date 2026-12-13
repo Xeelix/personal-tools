@@ -13,10 +13,6 @@
   margin-bottom: 10px;
 }
 
-.hg-todaytitle {
-  font-weight: 650;
-}
-
 .hg-todaycount {
   font-size: 0.85em;
   color: var(--text-muted);
@@ -72,20 +68,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.hg-tplus {
-  display: flex;
-  align-items: center;
-  padding: 0 10px;
-  border-radius: 999px;
-  font-size: 0.8em;
-  color: var(--hg-on);
-  background: color-mix(in srgb, var(--hg-on) 12%, transparent);
-  cursor: pointer;
-  user-select: none;
-}
-
-.hg-tbtn:active,
-.hg-tplus:active {
+.hg-tbtn:active {
   transform: scale(0.95);
 }
 

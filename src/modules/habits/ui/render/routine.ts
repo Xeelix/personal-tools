@@ -1,7 +1,7 @@
 import type { DateStr, Habit, RoutineInfo, RoutineOpts } from "../../domain/types";
 import { dayName, th } from "../../locale";
 import { addDays, fmt } from "../../domain/dates";
-import { makeColorDot, stopEditorGrab } from "../controls";
+import { cardButton, makeColorDot, stopEditorGrab } from "../controls";
 import { routineAsHabit, routineDay, routineStats } from "../../domain/routines";
 import { compactGrid } from "./compact";
 import { weekCellsOf } from "./today";
@@ -44,18 +44,12 @@ export function renderRoutineCard(parent: HTMLElement, r: RoutineInfo, kids: Hab
 
   const head = card.createDiv({ cls: "hg-head hg-head-open" });
   const title = head.createDiv({ cls: "hg-title" });
-  const dot = title.createSpan({ cls: "hg-dot" + (allDone ? " is-done" : "") });
-  makeColorDot(dot, o);
+  makeColorDot(title, allDone, o.onColor);
   title.createSpan({ cls: "hg-name", text: r.name });
   title.createSpan({ cls: "hg-rtag", text: th($ => $.routine.summary, { count: n }) });
   const right = head.createDiv({ cls: "hg-headright" });
   if (st.todayTotal) right.createSpan({ cls: "hg-goal" + (allDone ? " is-done" : ""), text: th($ => $.routine.todayProgress, { done: st.todayDone, total: st.todayTotal }) });
-  if (o.onMore) {
-    const more = right.createSpan({ cls: "hg-more hg-more-lg", text: "⋯" });
-    more.setAttr("aria-label", th($ => $.ui.more));
-    more.addEventListener("click", (evt: MouseEvent) => { evt.stopPropagation(); void o.onMore?.(evt); });
-    stopEditorGrab(more);
-  }
+  if (o.onMore) cardButton(right, "hg-more hg-more-lg", th($ => $.ui.more), o.onMore, "⋯");
   right.createSpan({ cls: "hg-chev", text: "›" });
   head.setAttr("aria-label", th($ => $.habit.open, { name: r.name }));
   head.addEventListener("click", () => { void o.onOpen?.(); });

@@ -43,8 +43,7 @@ export function renderMeasured(parent: HTMLElement, name: string, entries: Map<s
   const head = card.createDiv({ cls: "hg-head" });
   const title = head.createDiv({ cls: "hg-title" });
   const tv = entries.get(todayStr) || 0;
-  const dot = title.createSpan({ cls: "hg-dot" + (hit(todayStr, tv) ? " is-done" : "") });
-  makeColorDot(dot, opts);
+  makeColorDot(title, hit(todayStr, tv), opts.onColor);
   title.createSpan({ cls: "hg-name", text: name });
   const chipText = curGoal
     ? monthlyAmountGoal(monthName(today.getMonth() + 1), fmtQty(curGoal, unit), freq) + (freq && thisWeekCount >= freq ? " ✓" : "")

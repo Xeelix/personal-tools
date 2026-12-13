@@ -19,7 +19,7 @@
 
 .finance-directory-heading {
   justify-content: space-between;
-  margin-block: var(--finance-space-2);
+  margin-block: var(--size-4-2);
 }
 
 .finance-directory-group {
@@ -30,22 +30,25 @@
   margin: 0 0 4px;
 }
 
-.finance-directory button.finance-directory-fold {
-  display: flex;
+.finance-directory button:is(.finance-directory-fold, .finance-directory-edit, .finance-directory-branch) {
   align-items: center;
-  justify-content: start;
-  gap: 6px;
-  width: 100%;
   height: auto;
   min-height: var(--finance-directory-control);
-  padding: 4px var(--directory-pad);
   background: transparent;
   box-shadow: none;
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: start;
-  color: var(--text-muted);
   font-size: var(--font-ui-small);
+}
+
+.finance-directory button.finance-directory-fold {
+  display: flex;
+  justify-content: start;
+  gap: 6px;
+  width: 100%;
+  padding: 4px var(--directory-pad);
+  color: var(--text-muted);
   font-weight: var(--font-semibold);
 }
 
@@ -76,7 +79,6 @@
 
 .finance-directory-summary {
   min-width: 0;
-  gap: var(--finance-space-2);
 }
 
 .finance-directory-name {
@@ -126,21 +128,12 @@
 
 .finance-directory :is(button.finance-directory-edit, button.finance-directory-branch) {
   display: inline-flex;
-  align-items: center;
   gap: var(--size-2-2);
   max-width: 100%;
-  height: auto;
-  min-height: var(--finance-directory-control);
   padding: 0;
   color: var(--text-normal);
-  background: transparent;
-  box-shadow: none;
-  font-size: var(--font-ui-small);
   font-weight: var(--font-medium);
-  text-align: start;
   text-decoration: none;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
 .finance-directory button.finance-directory-branch {

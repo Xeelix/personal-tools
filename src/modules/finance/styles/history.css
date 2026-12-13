@@ -2,20 +2,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--finance-space-2);
+  gap: var(--size-4-2);
 }
 
 .finance-history-search-box {
   position: relative;
   flex: 1 1 190px;
   min-width: 0;
-}
-
-.finance-history-icon {
-  display: inline-flex;
-  flex: 0 0 auto;
-
-  --icon-size: var(--icon-s);
 }
 
 .finance-history-search-box > .finance-history-icon {
@@ -39,7 +32,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--finance-space-1);
+  gap: var(--size-4-1);
 }
 
 @container (max-width: 480px) {
@@ -50,7 +43,7 @@
 
 .finance-history-panel {
   inline-size: 100%;
-  margin-block-start: var(--finance-space-2);
+  margin-block-start: var(--size-4-2);
 }
 
 .finance-history-panel[hidden],
@@ -62,7 +55,7 @@
 .finance-history-filters {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--finance-space-2);
+  gap: var(--size-4-2);
 }
 
 @container (max-width: 520px) {
@@ -72,7 +65,7 @@
 }
 
 .finance-history-options:not(:empty) {
-  margin-block-start: var(--finance-space-2);
+  margin-block-start: var(--size-4-2);
 }
 
 .finance-dashboard .finance-history-filters .finance-control {
@@ -96,15 +89,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: var(--finance-space-2);
-  margin: 0 0 var(--finance-space-2);
+  gap: var(--size-4-2);
+  margin: 0 0 var(--size-4-2);
 }
 
 .finance-history-fields label {
   display: grid;
   flex: 1 1 112px;
   min-inline-size: 0;
-  gap: var(--finance-space-1);
+  gap: var(--size-4-1);
   color: var(--text-muted);
   font-size: var(--font-ui-small);
 }
@@ -129,7 +122,7 @@
   grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 10rem));
   gap: var(--size-4-3) var(--size-4-4);
   margin-block-start: var(--size-4-4);
-  padding-block: var(--finance-space-2);
+  padding-block: var(--size-4-2);
   border-block: var(--finance-rule);
   color: var(--text-muted);
   font-size: var(--font-ui-small);
@@ -191,7 +184,7 @@
   flex-wrap: wrap;
   gap: 0 var(--size-4-2);
   margin: 0;
-  padding: var(--finance-space-2);
+  padding: var(--size-4-2);
   color: var(--text-normal);
   font-size: var(--font-ui-small);
   font-weight: var(--font-semibold);
@@ -237,25 +230,13 @@
 }
 
 .finance-dashboard button.finance-history-entry-toggle {
-  position: relative;
-  display: grid;
   grid-template-columns: auto minmax(0, 1fr) minmax(0, auto) 0.75em;
   grid-template-areas: "badge title amount arrow" "badge context amount .";
   align-items: start;
   gap: var(--size-2-1) var(--size-4-2);
-  width: 100%;
-  height: auto;
-  min-block-size: var(--finance-hit);
   cursor: pointer;
-  padding: var(--finance-space-2);
-  border-radius: var(--finance-radius);
-  background: transparent;
-  color: var(--text-normal);
-  text-align: start;
-  white-space: normal;
   font-size: var(--font-ui-medium);
   line-height: 1.4;
-  overflow-wrap: anywhere;
 }
 
 @container (max-width: 17rem) {
@@ -272,15 +253,11 @@
 .finance-dashboard button.finance-history-entry-toggle.is-targeted {
   background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 40%, transparent);
-  scroll-margin-block: var(--finance-space-3);
-}
-
-.finance-dashboard button.finance-history-entry-toggle:focus-visible {
-  outline-offset: -2px;
+  scroll-margin-block: var(--size-4-4);
 }
 
 @media (hover: hover) {
-  .finance-dashboard button.finance-history-entry-toggle:hover {
+  .finance-dashboard button:is(.finance-home-expense, .finance-history-entry-toggle):hover {
     background: var(--background-modifier-hover);
   }
 }

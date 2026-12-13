@@ -30,10 +30,6 @@ button.hg-yearbtn:hover {
   stroke-width: 2;
 }
 
-.hg-thisyear {
-  white-space: nowrap;
-}
-
 /* The date is a view cursor, separate from today's marker and completion fill. */
 .hg-wrap .is-date-focus {
   outline: 2px solid var(--text-normal);

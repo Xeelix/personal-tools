@@ -29,8 +29,7 @@ export function renderChallenge(parent: HTMLElement, name: string, set: Set<stri
 
   const head = card.createDiv({ cls: "hg-head" });
   const title = head.createDiv({ cls: "hg-title" });
-  const dot = title.createSpan({ cls: "hg-dot" + (st.doneToday ? " is-done" : "") });
-  makeColorDot(dot, opts);
+  makeColorDot(title, st.doneToday, opts.onColor);
   title.createSpan({ cls: "hg-name", text: name });
   const chalChip = head.createSpan({
     cls: "hg-goal" + (finished ? " is-done" : "") + (opts.onPeriod ? " is-clickable" : ""),

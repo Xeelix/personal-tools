@@ -1,6 +1,6 @@
 .finance-dashboard {
   margin-inline: auto;
-  container-type: inline-size;
+  container: finance-dashboard / inline-size;
 }
 
 .finance-dashboard h1,
@@ -13,7 +13,6 @@
   font-size: var(--font-ui-large);
 }
 
-.finance-header,
 .finance-section-header,
 .finance-actions,
 .finance-ledger-toolbar {
@@ -23,22 +22,13 @@
   gap: var(--size-2-3);
 }
 
-.finance-header,
 .finance-section-header,
 .finance-ledger-toolbar {
   justify-content: space-between;
 }
 
-.finance-section,
-.finance-form {
+.finance-section {
   margin-block-start: var(--size-4-6);
-}
-
-.finance-form {
-  min-width: 0;
-  padding: var(--size-4-4);
-  border: var(--border-width) solid var(--background-modifier-border);
-  border-radius: var(--radius-m);
 }
 
 .finance-home-empty {
@@ -53,7 +43,7 @@
 }
 
 .finance-action-icon,
-.finance-tab-icon {
+.finance-history-icon {
   display: inline-flex;
   flex: 0 0 auto;
 
@@ -132,32 +122,19 @@
   overflow-wrap: anywhere;
 }
 
-.finance-home-expenses,
-.finance-accounts {
+.finance-home-expenses {
   padding: 0;
   margin: 0;
   list-style: none;
 }
 
 .finance-dashboard button.finance-home-expense {
-  display: grid;
   grid-template-columns: auto minmax(0, 1fr) fit-content(45%) auto;
   grid-template-areas: "badge title amount arrow" "badge meta amount arrow";
   align-content: center;
   font-size: 14px;
   line-height: 1.45;
-  text-align: start;
-  gap: 0 var(--finance-space-2);
-  inline-size: 100%;
-  min-block-size: var(--finance-hit);
-  block-size: auto;
-  padding: var(--finance-space-2);
-  border-radius: var(--finance-radius);
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-normal);
-  white-space: normal;
-  overflow-wrap: anywhere;
+  gap: 0 var(--size-4-2);
 }
 
 .finance-home-expense-title {
@@ -184,16 +161,6 @@
   max-inline-size: 100%;
 }
 
-.finance-accounts > li {
-  border-block-start: var(--border-width) solid var(--background-modifier-border);
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--size-4-2);
-  min-width: 0;
-  padding-block: var(--size-2-2);
-}
-
 .finance-book-tools {
   border-block-start: var(--border-width) solid var(--background-modifier-border);
   padding-block-start: var(--size-2-2);
@@ -215,7 +182,6 @@
   .finance-dashboard
   :is(
     button.finance-quiet,
-    button.finance-account-link,
     .finance-display-currency summary,
     .finance-book-tools summary
   ) {
@@ -223,27 +189,10 @@
   block-size: auto;
 }
 
-.finance-account-name,
 .finance-muted,
 .finance-editor-status {
   color: var(--text-muted);
   font-size: var(--font-ui-small);
-}
-
-.finance-account-name {
-  overflow-wrap: anywhere;
-}
-
-.finance-account-amounts {
-  display: grid;
-  min-inline-size: 0;
-  text-align: end;
-}
-
-.finance-balance {
-  font-weight: var(--font-semibold);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
 }
 
 .finance-unit {
@@ -251,29 +200,6 @@
   color: var(--text-muted);
   font-size: var(--font-ui-small);
   font-weight: var(--font-normal);
-}
-
-.finance-home-total .finance-unit {
-  margin: 0;
-}
-
-.finance-form .setting-item {
-  flex-wrap: wrap;
-  gap: var(--size-2-2);
-}
-
-.finance-form :is(input, select) {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.finance-form-feedback {
-  margin-block-start: var(--size-2-2);
-  color: var(--text-error);
-}
-
-.finance-form-feedback:empty {
-  display: none;
 }
 
 .finance-footer summary {
@@ -292,6 +218,41 @@
 .finance-dashboard button.finance-quiet:focus-visible {
   background: var(--background-modifier-hover);
   color: var(--text-normal);
+}
+
+/* Columns and spacing belong to each screen, not to the badge. */
+.finance-dashboard button:is(
+  .finance-home-expense,
+  .finance-history-entry-toggle,
+  .finance-flow-toggle,
+  .finance-category-flow,
+  .finance-quote
+) {
+  display: grid;
+  width: 100%;
+  height: auto;
+  box-shadow: none;
+  color: var(--text-normal);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.finance-dashboard button:is(.finance-home-expense, .finance-history-entry-toggle) {
+  position: relative;
+  min-block-size: var(--finance-hit);
+  padding: var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: transparent;
+}
+
+.finance-dashboard button:is(.finance-home-expense, .finance-history-entry-toggle):focus-visible {
+  outline-offset: -2px;
+}
+
+:is(.finance-home-expense, .finance-history-entry-toggle, .finance-category-flow) > .finance-badge,
+.finance-flow-toggle > .finance-direction {
+  grid-area: badge;
 }
 
 .finance-footer {

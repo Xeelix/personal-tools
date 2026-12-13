@@ -141,7 +141,7 @@
   padding: 12px 0;
 }
 
-@media (width <= 480px) {
+@container habits (width <= 480px) {
   .hg-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -185,13 +185,8 @@
   color: var(--text-normal);
 }
 
-.hg-yearbtn.is-disabled {
-  opacity: 0.3;
-  cursor: default;
-  pointer-events: none;
-}
-
 .hg-year {
+  font-size: 1em;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   min-width: 40px;
@@ -226,8 +221,9 @@
 
 .hg-thisyear {
   width: auto;
+  white-space: nowrap;
   padding: 0 8px;
   font-size: 0.75em;
-  margin-left: 4px;
+  margin-inline-start: 4px;
   background: var(--background-secondary);
 }

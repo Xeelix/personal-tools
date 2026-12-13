@@ -5,7 +5,7 @@ import { dateParts, dateLabel, dayName, monthName, monthlyAmountGoal, th } from 
 import { addDays, fmt, monthKey, toDate, weekStartOf } from "../../domain/dates";
 import { daysLabel, fmtQty } from "../../domain/format";
 import { freqOfWeek, goalForMonth, isSchedDay, scheduleAt, weekCounts } from "../../domain/stats";
-import { enableHorizontalScroll, makeColorDot, stopEditorGrab } from "../controls";
+import { cardButton, enableHorizontalScroll, makeColorDot, stopEditorGrab } from "../controls";
 
 export function compactGrid(card: HTMLElement, h: Habit, o: CompactOpts) {
   const { today, weekStart } = o;
@@ -211,8 +211,7 @@ export function renderCompact(parent: HTMLElement, h: Habit, o: CompactOpts) {
 
   const head = card.createDiv({ cls: "hg-head hg-head-open" });
   const title = head.createDiv({ cls: "hg-title" });
-  const dot = title.createSpan({ cls: "hg-dot" + (doneToday ? " is-done" : "") });
-  makeColorDot(dot, o);
+  makeColorDot(title, doneToday, o.onColor);
   title.createSpan({ cls: "hg-name", text: h.name });
   const right = head.createDiv({ cls: "hg-headright" });
   const chipEl = (chip || (!isM && h.period)) ? right.createSpan({ cls: "hg-goal" + (chipDone ? " is-done" : ""), text: chip }) : null;
@@ -223,12 +222,7 @@ export function renderCompact(parent: HTMLElement, h: Habit, o: CompactOpts) {
     chipEl.addEventListener("click", (evt: MouseEvent) => { evt.stopPropagation(); void chipAct(evt); });
     stopEditorGrab(chipEl);
   }
-  if (o.onMore) {
-    const more = right.createSpan({ cls: "hg-more hg-more-lg", text: "⋯" });
-    more.setAttr("aria-label", th($ => $.ui.habitMenu));
-    more.addEventListener("click", (evt: MouseEvent) => { evt.stopPropagation(); void o.onMore?.(evt); });
-    stopEditorGrab(more);
-  }
+  if (o.onMore) cardButton(right, "hg-more hg-more-lg", th($ => $.ui.habitMenu), o.onMore, "⋯");
   right.createSpan({ cls: "hg-chev", text: "›" });
   head.setAttr("aria-label", th($ => $.habit.open, { name: h.name }));
   head.addEventListener("click", () => { void o.onOpen?.(); });

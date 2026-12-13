@@ -41,8 +41,7 @@ export function renderHabit(parent: HTMLElement, name: string, set: Set<string>,
 
   const head = card.createDiv({ cls: "hg-head" });
   const title = head.createDiv({ cls: "hg-title" });
-  const dot = title.createSpan({ cls: "hg-dot" + (st.doneToday ? " is-done" : "") });
-  makeColorDot(dot, opts);
+  makeColorDot(title, st.doneToday, opts.onColor);
   title.createSpan({ cls: "hg-name", text: name });
   const chip = head.createSpan({
     cls: "hg-goal" + (goal && wst?.weekDone ? " is-done" : "") + (opts.onGoals ? " is-clickable" : ""),

@@ -24,11 +24,43 @@
   gap: 8px;
 }
 
+button.hg-more,
+button.hg-dot {
+  flex: none;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  font: inherit;
+}
+
+.hg-head :is(button.hg-more, button.hg-dot):focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
 .hg-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--hg-on);
+}
+
+button.hg-dot.is-clickable {
+  position: relative;
+  cursor: pointer;
+  width: 10px;
+  height: 10px;
+  background: var(--hg-on);
+}
+
+button.hg-dot::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+}
+
+button.hg-dot:hover {
+  transform: scale(1.3);
 }
 
 /* Logged-today outline */
@@ -82,7 +114,8 @@
 }
 
 /* Card menu */
-.hg-more {
+button.hg-more {
+  background: transparent;
   width: 26px;
   height: 22px;
   border-radius: 6px;
@@ -95,7 +128,7 @@
   letter-spacing: 1px;
 }
 
-.hg-more:hover {
+button.hg-more:hover {
   background: var(--background-secondary);
   color: var(--text-normal);
 }

@@ -4,6 +4,7 @@ import { Menu, Notice } from "obsidian";
 import type { Modal, Plugin } from "obsidian";
 import { DASHBOARD_TEMPLATE, UNIT_HOURS, WD_ORDER } from "./domain/constants";
 import { ColorMenu } from "./ui/color-menu";
+import { keyboardAnchor } from "./ui/controls";
 import { th, unitLabel } from "./locale";
 import { fmDel, fmGet, fmSet, normalizeUnit } from "./domain/frontmatter";
 import { addDays, fmt, monthKey } from "./domain/dates";
@@ -106,7 +107,11 @@ export class Habits {
     this.menu?.hide();
     this.menu = menu;
     menu.onHide(() => { if (this.menu === menu) this.menu = undefined; });
-    menu.showAtMouseEvent(evt);
+    const anchor = keyboardAnchor(evt);
+    if (anchor) {
+      const { left, bottom } = anchor.getBoundingClientRect();
+      menu.showAtPosition({ x: left, y: bottom }, anchor.ownerDocument);
+    } else menu.showAtMouseEvent(evt);
   }
 
   openDashboard(): Promise<void> {

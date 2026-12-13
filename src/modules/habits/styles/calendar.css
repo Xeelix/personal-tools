@@ -268,7 +268,7 @@
   opacity: 0.45;
 }
 
-@media (width <= 480px) {
+@container habits (width <= 480px) {
   .hg-barright .hg-yearsum {
     display: none;
   }
@@ -311,33 +311,10 @@
   min-width: 0;
 }
 
-.hg-weektitle {
-  font-size: 0.95em;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
 .hg-weektop .hg-yearsum {
   white-space: nowrap;
   color: var(--text-muted);
   font-size: 0.85em;
-}
-
-.hg-mgoal.is-inherited {
-  color: var(--text-muted);
-}
-
-/* Calendar navigation */
-.hg-year,
-.hg-weektitle {
-  font-size: 1em;
-  font-weight: 650;
-}
-
-.hg-year-wide {
-  min-width: 9.5em;
-  text-align: center;
-  white-space: nowrap;
 }
 
 .hg-thisyear.is-ghost {

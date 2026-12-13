@@ -10,7 +10,7 @@ import { validDate } from "../domain/records";
 import { gridKey } from "./render/dateFocus";
 import { goalForMonth } from "../domain/stats";
 import { parseBlock } from "../domain/parse";
-import { iconifyNav, stopEditorGrab } from "./controls";
+import { cardButton, iconifyNav, stopEditorGrab } from "./controls";
 import { renderHabit } from "./render/habit";
 import { renderArchiveRow, renderCompact } from "./render/compact";
 import { renderTodayBar } from "./render/today";
@@ -272,12 +272,7 @@ export class HabitView extends MarkdownRenderChild {
     if (color) t.createSpan({ cls: "hg-dot is-done" });
     t.createSpan({ text: mid || "" });
     const right = bar.createDiv({ cls: "hg-bb-right" });
-    if (onMore) {
-      const m = right.createEl("button", { cls: "hg-circbtn", text: "⋯" });
-      m.setAttr("aria-label", th($ => $.ui.more));
-      m.addEventListener("click", (evt: MouseEvent) => onMore(evt));
-      stopEditorGrab(m);
-    }
+    if (onMore) cardButton(right, "hg-circbtn", th($ => $.ui.more), onMore, "⋯");
   }
 
   compactOpts(h: Habit, colorOf: (h: Habit) => string, today: Date, mode: "year" | "half", rangeStart: Date, rangeEnd: Date, rangeText: string): CompactOpts {

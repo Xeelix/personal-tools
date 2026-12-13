@@ -21,6 +21,7 @@
 }
 
 .hg-wrap {
+  container: habits / inline-size;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -30,14 +31,4 @@
 /* Layout helpers */
 .hg-stats-3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.hg-nh-num.hg-nh-num-wide {
-  width: 84px;
-}
-
-.hg-hidden-color {
-  position: fixed;
-  opacity: 0;
-  pointer-events: none;
 }

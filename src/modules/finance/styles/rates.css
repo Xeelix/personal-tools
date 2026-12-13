@@ -56,6 +56,10 @@
   min-block-size: max(36px, var(--finance-hit));
 }
 
+.finance-rates-actions .finance-rates-settings {
+  inline-size: var(--finance-hit);
+}
+
 .finance-rates-modal .finance-form-fields button {
   justify-self: start;
   max-width: 100%;
@@ -77,23 +81,13 @@
 }
 
 .finance-dashboard button.finance-quote {
-  display: grid;
   grid-template-columns: auto minmax(0, 1fr) fit-content(44%) auto;
   gap: 12px;
-  width: 100%;
-  height: auto;
   min-height: 62px;
-  white-space: normal;
-  text-align: start;
   padding: 10px 4px;
-  color: var(--text-normal);
   font-size: var(--font-ui-medium);
   border-top: var(--finance-rule);
   border-radius: 0;
-}
-
-.finance-quote > .finance-badge {
-  grid-area: auto;
 }
 
 .finance-quote small,
@@ -206,7 +200,7 @@
 
 @container (max-width: 560px) {
   .finance-dashboard button.finance-quote {
-    gap: var(--finance-space-2);
+    gap: var(--size-4-2);
     font-size: var(--font-ui-small);
   }
 }

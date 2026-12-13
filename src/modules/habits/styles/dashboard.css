@@ -7,6 +7,7 @@
 }
 
 .hg-year-wide {
+  text-align: center;
   min-width: 0;
   padding: 0 6px;
   white-space: nowrap;
@@ -120,28 +121,6 @@
   border-left: 1px solid var(--background-modifier-border);
 }
 
-.hg-cbig {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  font-size: 0.8em;
-  color: var(--text-muted);
-}
-
-.hg-cbig b {
-  font-size: 1.9em;
-  line-height: 1;
-  color: var(--hg-on);
-  font-weight: 700;
-}
-
-.hg-cdates {
-  font-size: 0.76em;
-  color: var(--text-muted);
-  line-height: 1.5;
-  font-variant-numeric: tabular-nums;
-}
-
 /* Archive rows */
 
 .hg-arch-row .hg-title {
@@ -251,7 +230,7 @@
   gap: 10px;
 }
 
-.hg-more-lg {
+button.hg-more-lg {
   width: 34px;
   height: 30px;
   font-size: 1.1em;

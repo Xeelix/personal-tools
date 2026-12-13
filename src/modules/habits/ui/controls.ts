@@ -16,18 +16,26 @@ export function addMoreButton(head: HTMLElement, opts: { onMore?: Cb<[MouseEvent
   const right = head.createDiv({ cls: "hg-headright" });
   const kids = [...head.children].filter((c) => c !== right && !c.classList.contains("hg-title"));
   for (const k of kids) right.appendChild(k);
-  const more = right.createSpan({ cls: "hg-more", text: "⋯" });
-  more.setAttr("aria-label", th($ => $.ui.more));
-  more.addEventListener("click", (evt: MouseEvent) => { void opts.onMore?.(evt); });
-  stopEditorGrab(more);
+  cardButton(right, "hg-more", th($ => $.ui.more), opts.onMore, "⋯");
 }
 
-export function makeColorDot(dot: HTMLElement, opts: { onColor?: Cb<[MouseEvent]> }) {
-  if (!opts.onColor) return;
-  dot.addClass("is-clickable");
-  dot.setAttr("aria-label", th($ => $.colors.change));
-  dot.addEventListener("click", (evt: MouseEvent) => { evt.stopPropagation(); void opts.onColor?.(evt); });
-  stopEditorGrab(dot);
+export function keyboardAnchor(evt: MouseEvent) {
+  return evt.detail === 0 ? (evt.target as HTMLElement | null)?.closest("button") : null;
+}
+
+export function cardButton(parent: HTMLElement, cls: string, label: string, action: NonNullable<Cb<[MouseEvent]>>, text = "") {
+  const button = parent.createEl("button", { cls, text, attr: { type: "button", "aria-label": label } });
+  button.addEventListener("click", evt => {
+    evt.stopPropagation();
+    void action(evt);
+  });
+  stopEditorGrab(button);
+}
+
+export function makeColorDot(title: HTMLElement, done: boolean, onColor: Cb<[MouseEvent]>) {
+  const cls = done ? "hg-dot is-done" : "hg-dot";
+  if (onColor) cardButton(title, cls + " is-clickable", th($ => $.colors.change), onColor);
+  else title.createSpan({ cls });
 }
 
 // Keep Live Preview clicks from reaching the editor and opening the code block.

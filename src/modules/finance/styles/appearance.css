@@ -31,7 +31,6 @@
 .finance-direction {
   display: inline-grid;
   flex: none;
-  grid-area: badge;
   align-self: center;
   place-items: center;
   width: var(--badge-size, 34px);

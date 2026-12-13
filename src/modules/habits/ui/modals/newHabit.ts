@@ -89,16 +89,16 @@ export class NewHabitModal extends Modal {
     };
 
     const chip = (parent: HTMLElement, text: string, on: boolean, fn: () => void, disabled?: boolean) => {
-      const c = parent.createEl("button", { cls: "hg-nh-chip" + (on ? " is-on" : "") + (disabled ? " is-disabled" : ""), text });
-      if (!disabled) c.addEventListener("click", fn);
-      return c;
+      const c = parent.createEl("button", { cls: "hg-nh-chip" + (on ? " is-on" : ""), text,
+        attr: { type: "button", "aria-pressed": String(on) } });
+      c.disabled = !!disabled;
+      c.addEventListener("click", fn);
     };
-    const numIn = (parent: HTMLElement, key: "goalH" | "goalM" | "goalN", ph: string, w?: string) => {
-      const i = parent.createEl("input", { type: "number", cls: "hg-nh-num", attr: { min: "0", inputmode: "numeric", placeholder: ph || "" } });
+    const numIn = (parent: HTMLElement, key: "goalH" | "goalM" | "goalN") => {
+      const i = parent.createEl("input", { type: "number", cls: "hg-nh-num", attr: { min: "0", inputmode: "numeric", placeholder: "0" } });
       i.value = S[key] || "";
-      if (w) i.style.width = w;
+      if (key === "goalN") i.addClass("hg-nh-num-wide");
       i.addEventListener("input", () => { S[key] = i.value; sum(); });
-      return i;
     };
 
     const draw = () => {
@@ -135,10 +135,10 @@ export class NewHabitModal extends Modal {
           const g = ex.createDiv({ cls: "hg-nh-goal" });
           const u = unitName();
           if (u === UNIT_HOURS || u === UNIT_MINUTES) {
-            numIn(g, "goalH", "0", "64px"); g.createSpan({ text: th($ => $.units.hours) });
-            numIn(g, "goalM", "0", "64px"); g.createSpan({ text: th($ => $.units.minutes) });
+            numIn(g, "goalH"); g.createSpan({ text: th($ => $.units.hours) });
+            numIn(g, "goalM"); g.createSpan({ text: th($ => $.units.minutes) });
           } else {
-            numIn(g, "goalN", "0", "84px"); g.createSpan({ text: unitLabel(u) });
+            numIn(g, "goalN"); g.createSpan({ text: unitLabel(u) });
           }
         }
       }
