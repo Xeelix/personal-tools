@@ -1,14 +1,20 @@
+<p align="right">
+  <a href="README.ru.md"><img src="docs/assets/languages.svg" width="18" height="18" alt="" align="absmiddle"> Русский</a>
+</p>
+
 ![Personal Tools — finance and habit tracking in Obsidian](docs/assets/cover.webp)
 
 <p align="center">
-  <a href="#install-with-brat"><strong>Install with BRAT</strong></a> ·
-  <a href="#habits">Habits</a> ·
-  <a href="#finance">Finance</a> ·
-  <a href="#widgets">Widgets</a> ·
-  <a href="README.ru.md">Русский</a>
+  <a href="https://github.com/Xeelix/personal-tools/releases"><img alt="Beta" src="https://img.shields.io/github/v/release/Xeelix/personal-tools?include_prereleases&amp;label=Beta&amp;color=514077&amp;labelColor=25252e"></a>
+  <a href="manifest.json"><img alt="Obsidian 1.8.7+" src="https://img.shields.io/badge/Obsidian-1.8.7%2B-514077?labelColor=25252e"></a>
+  <a href="LICENSE"><img alt="GPL-3.0-only" src="https://img.shields.io/badge/License-GPL--3.0-514077?labelColor=25252e"></a>
 </p>
 
-**Personal Tools** is an Obsidian plugin for tracking habits and managing personal finances. Enable either module on its own or use both in the same note.
+**Personal Tools** brings habit tracking and personal finance to Obsidian. Use either module on its own or add both to the same note.
+
+<p align="center">
+  <strong><a href="#install-with-brat">Installation</a></strong> &nbsp; · &nbsp; <a href="#documentation">Documentation</a>
+</p>
 
 - **Open formats.** Habits live in Markdown notes and transactions in plain-text Beancount files. Open and edit them without the plugin or an export step.
 - **Offline use.** Log habits, record transactions and calculate balances without an internet connection. Online exchange rates are optional.

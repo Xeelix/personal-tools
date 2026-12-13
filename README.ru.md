@@ -1,14 +1,20 @@
+<p align="right">
+  <a href="README.md"><img src="docs/assets/languages.svg" width="18" height="18" alt="" align="absmiddle"> English</a>
+</p>
+
 ![Personal Tools — финансы и привычки в Obsidian](docs/assets/cover.webp)
 
 <p align="center">
-  <a href="#установка-через-brat"><strong>Установка через BRAT</strong></a> ·
-  <a href="#привычки">Привычки</a> ·
-  <a href="#финансы">Финансы</a> ·
-  <a href="#виджеты">Виджеты</a> ·
-  <a href="README.md">English</a>
+  <a href="https://github.com/Xeelix/personal-tools/releases"><img alt="Beta" src="https://img.shields.io/github/v/release/Xeelix/personal-tools?include_prereleases&amp;label=Beta&amp;color=514077&amp;labelColor=25252e"></a>
+  <a href="manifest.json"><img alt="Obsidian 1.8.7+" src="https://img.shields.io/badge/Obsidian-1.8.7%2B-514077?labelColor=25252e"></a>
+  <a href="LICENSE"><img alt="GPL-3.0-only" src="https://img.shields.io/badge/License-GPL--3.0-514077?labelColor=25252e"></a>
 </p>
 
-**Personal Tools** — плагин для Obsidian, который помогает отслеживать привычки и вести учёт личных финансов. Модули работают независимо: можно включить один из них или использовать оба в одной заметке.
+**Personal Tools** — плагин для отслеживания привычек и учёта личных финансов в Obsidian. Каждый модуль можно использовать отдельно или добавить оба в одну заметку.
+
+<p align="center">
+  <strong><a href="#установка-через-brat">Установка</a></strong> &nbsp; · &nbsp; <a href="#документация">Документация</a>
+</p>
 
 - **Открытые форматы.** Привычки хранятся в заметках Markdown, финансовые операции — в текстовых файлах Beancount. Открывать и редактировать их можно без плагина и без экспорта.
 - **Работа офлайн.** Отметки, операции и расчёты доступны без интернета. Курсы валют можно загружать по желанию.
