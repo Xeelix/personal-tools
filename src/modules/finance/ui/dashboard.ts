@@ -125,9 +125,11 @@ class DashboardController implements FinanceSurface {
       this.parkedRangeFocus = undefined;
       return;
     }
-    if (editor.popup.contains(focus) && this.contentEl.ownerDocument.hasFocus())
-      this.parkedRangeFocus = focus?.getAttribute("data-range-control") ?? undefined;
+    const control = editor.popup.contains(focus) && this.contentEl.ownerDocument.hasFocus()
+      ? focus?.getAttribute("data-range-control") : null;
+    // Closing a native modal can focus its trigger synchronously.
     editor.suspend();
+    if (control) this.parkedRangeFocus = control;
   }
 
   private resetShell() {

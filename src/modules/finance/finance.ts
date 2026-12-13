@@ -116,6 +116,7 @@ export class Finance {
     });
     this.ratesDialog = dialog;
     dialog.modalEl.addClass("finance-rates-modal");
+    trigger?.focus({ preventScroll: true });
     dialog.open();
     return dialog;
   }

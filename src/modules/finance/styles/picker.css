@@ -1,8 +1,3 @@
-.finance-input-picker {
-  grid-column: 1 / -1;
-  min-width: 0;
-}
-
 .finance-account-picker {
   display: grid;
   gap: var(--size-4-2);
@@ -43,13 +38,19 @@
   width: 100%;
   height: auto;
   min-height: 42px;
-  justify-content: start;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--size-4-2);
   padding: var(--size-4-1) var(--size-4-2);
   text-align: start;
   background: transparent;
   box-shadow: none;
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+.finance-choice-popup button.finance-picker-option {
+  grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
 .finance-account-picker button.finance-picker-option:focus-visible {
@@ -69,6 +70,7 @@
 }
 
 .finance-picker-option small {
+  display: block;
   color: var(--text-muted);
 }
 
@@ -86,4 +88,31 @@
 
 .finance-account-picker button[aria-pressed="true"] {
   box-shadow: inset 2px 0 var(--interactive-accent);
+}
+
+.finance-account-picker.finance-choice-popup {
+  position: fixed;
+  inset: var(--choice-top) auto auto var(--choice-left);
+  transform: translateY(var(--choice-offset));
+  width: var(--choice-width);
+  max-height: var(--choice-height);
+  margin: 0;
+  color: var(--text-normal);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: var(--shadow-l);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  z-index: var(--layer-popover);
+}
+
+.finance-choice-popup.is-phone {
+  height: var(--choice-height);
+}
+
+.finance-choice-popup.is-phone .finance-picker-options {
+  max-height: none;
+}
+
+.finance-choice-check {
+  color: var(--text-accent);
 }

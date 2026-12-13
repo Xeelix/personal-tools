@@ -1,22 +1,27 @@
 .finance-input-field button.finance-choose {
+  --badge-size: 28px;
+
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  min-height: max(40px, var(--finance-directory-control, 44px));
+  gap: var(--size-4-2);
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 44px;
   height: auto;
-  padding: 6px 10px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--input-radius, var(--radius-s));
+  padding: var(--size-4-1);
+  border: 0;
   box-shadow: none;
-  background: var(--background-modifier-form-field);
-  text-align: start;
+  background: transparent;
+  text-align: end;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.finance-choose .finance-muted {
-  font-size: var(--font-ui-smaller);
+.finance-input-field button.finance-choose:hover {
+  background: var(--background-modifier-hover);
+}
+
+.finance-choice-chevron {
+  display: flex;
   color: var(--text-muted);
 }
 

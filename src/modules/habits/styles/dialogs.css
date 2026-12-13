@@ -50,108 +50,139 @@
 }
 
 /* New habit dialog */
+.modal.hg-create-modal {
+  width: min(480px, 96vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+  display: flex;
+  flex-direction: column;
+}
+
 .hg-nh {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--size-4-4);
+}
+
+.hg-create-modal .hg-nh {
+  gap: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .hg-nh-body {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--size-4-1);
+  overscroll-behavior: contain;
 }
 
-.hg-nh-sec {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.hg-nh-body [hidden] {
+  display: none;
 }
 
-.hg-nh-label {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  font-size: 0.8em;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.hg-nh-hint {
-  font-weight: 400;
-  font-size: 0.92em;
-  color: var(--text-faint);
-}
-
-.hg-nh-input {
+.hg-nh-body input[type="text"],
+.hg-nh-body input[type="number"] {
   width: 100%;
-  box-sizing: border-box;
-  padding: 9px 12px;
-  border-radius: 10px;
+  min-width: 0;
 }
 
-input.hg-nh-num {
-  width: 64px;
-  padding: 7px 10px;
-  border-radius: 10px;
-  text-align: center;
+.hg-nh-body > input[type="text"] {
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-medium);
+  height: 44px;
 }
 
-input.hg-nh-num-wide {
-  width: 84px;
+.hg-nh-types,
+.hg-nh-days {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--size-4-2);
+  margin-block: var(--size-4-3);
 }
 
-.hg-nh-kind {
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 12px;
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.hg-nh-days {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--size-2-1);
 }
 
-.hg-nh-kind.is-on {
-  border: 1.5px solid var(--text-normal);
-  padding: 11.5px 13.5px;
+.hg-nh-types button,
+.hg-nh-days button {
+  min-height: 44px;
+  height: auto;
+  padding: var(--size-4-1);
+  font-size: var(--font-ui-small);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: var(--background-secondary);
+  border: 1px solid transparent;
+  box-shadow: none;
 }
 
-.hg-nh-khead {
+.hg-nh-types button {
+  text-align: start;
+  justify-content: flex-start;
+  gap: var(--size-4-2);
+  padding-inline: var(--size-4-2);
+}
+
+.hg-nh-types button:hover,
+.hg-nh-days button:hover {
+  background: var(--background-modifier-hover);
+}
+
+.hg-nh-body button[aria-pressed="true"] {
+  border-color: var(--interactive-accent);
+  color: var(--text-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
+}
+
+.hg-nh-field,
+.hg-nh-member,
+.hg-nh-amount,
+.hg-nh-amount label {
   display: flex;
   align-items: center;
-  gap: 10px;
-  cursor: pointer;
+  gap: var(--size-4-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.hg-nh-radio {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  box-sizing: border-box;
-  border: 1.5px solid var(--background-modifier-border-hover);
-  flex: none;
+.hg-nh-field,
+.hg-nh-member {
+  padding-block: var(--size-4-2);
+  min-height: 44px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-small);
 }
 
-.hg-nh-kind.is-on .hg-nh-radio {
-  border: 5px solid var(--text-normal);
-}
-
-.hg-nh-ktitle {
-  font-weight: 700;
-}
-
-.hg-nh-ksub {
-  font-size: 0.8em;
+.hg-nh-field > span {
+  flex: 1;
   color: var(--text-muted);
-  padding-left: 26px;
-  cursor: pointer;
 }
 
-.hg-nh-extra {
-  padding-left: 26px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 2px;
+.hg-nh-field > :last-child {
+  max-width: 62%;
+  min-width: 0;
+}
+
+.hg-nh-body summary {
+  cursor: pointer;
+  padding-block: var(--size-4-3);
+  color: var(--text-muted);
+}
+
+.hg-nh .hg-modal-btns {
+  flex: none;
+  padding-top: var(--size-4-3);
+  margin-top: var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+@media (pointer: coarse), (width <= 520px) {
+  .hg-nh :is(input:not([type="checkbox"]), select, button) {
+    min-height: 44px;
+  }
 }
 
 .hg-nh-chips {
@@ -189,14 +220,6 @@ input.hg-nh-num-wide {
   pointer-events: none;
 }
 
-.hg-nh-goal {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.85em;
-  color: var(--text-muted);
-}
-
 .hg-nh-note {
   font-size: 0.8em;
   color: var(--text-muted);
@@ -211,14 +234,9 @@ input.hg-nh-num-wide {
   gap: 6px;
 }
 
-.hg-nh-sumt {
-  font-size: 0.8em;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
 .hg-nh-sumline {
-  display: flex;
+  display: grid;
+  overflow-wrap: anywhere;
   align-items: baseline;
   gap: 8px;
 }
@@ -230,6 +248,8 @@ input.hg-nh-num-wide {
 
 /* Color picker */
 .hg-pop {
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
   position: fixed;
   z-index: 9999;
   min-width: 190px;
@@ -293,10 +313,6 @@ input.hg-nh-num-wide {
   margin-block: 0 0.75em;
   color: var(--text-error);
   overflow-wrap: anywhere;
-}
-
-.hg-nh-date {
-  width: auto;
 }
 
 .hg-modal-date {

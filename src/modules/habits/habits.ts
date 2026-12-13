@@ -416,42 +416,49 @@ export class Habits {
   async newHabit(routine?: string, folder = this.prefs.folder) {
     const routines = (await this.loadRoutines(folder)).map(r => r.name);
     const habits = ((await this.loadHabits(folder)) ?? []).filter(h => !h.archived).map(h => ({ name: h.name, routine: routines.includes(h.routine) ? h.routine : "" }));
-    const submit = (res: NewHabitResult) => this.run(() => this.storage.queue(`new:${folder}`, async () => {
-      const { name, kind, unit, goal, freq, days, period, start } = res;
-      if (kind === "routine") {
-        const safe = await this.createRoutineFile(name, folder);
-        const all = (await this.loadHabits(folder)) ?? [];
-        for (const member of res.members) {
-          const h = all.find(x => !x.archived && x.name === nfc(member));
-          if (h) await this.setRoutine(h, safe, true);
-        }
-        if (this.active) new Notice(th($ => $.routine.created, { name: safe }));
-        this.refresh();
-        return;
-      }
-      const safe = safeFileName(name), date = start || fmt(new Date());
-      if (!safe || !validDate(date)) throw new Error("Invalid habit name or start date");
-      const { habitsDir, archiveDir } = this.prefs;
-      const dir = `${folder}/${habitsDir}`;
-      await this.storage.ensureFolder(dir);
-      if (this.storage.sameName(folder, safe, habitsDir, archiveDir)) throw new HabitConflict(safe);
-      const group = res.routine ? (res.newRoutine ? await this.createRoutineFile(res.routine, folder) : res.routine) : "";
-      const key = monthKey(new Date());
-      const fm: string[] = [];
-      if (kind === "measure") {
-        fm.push(`unit: ${JSON.stringify(normalizeUnit(unit))}`);
-        if (Number.isFinite(goal) && goal > 0) fm.push(`monthGoals:`, `  "${key}": ${goal}`);
-      }
-      if (days?.length) fm.push(`weekdays:`, `  "${key}": [${WD_ORDER.filter(d => days.includes(d)).join(", ")}]`);
-      else if (Number.isFinite(freq) && freq > 0) fm.push(`weeklyTimes:`, `  "${key}": ${freq}`);
-      if (Number.isSafeInteger(period) && period > 0) fm.push(`duration: ${period}`);
-      fm.push(`start: ${date}`);
-      if (kind === "items") fm.push(`items: true`);
-      if (group) fm.push(`routine: ${JSON.stringify(group)}`);
-      await this.storage.create(`${dir}/${safe}.md`, `---\n${fm.join("\n")}\n---\n`);
-      if (this.active) new Notice(th($ => $.create.created, { name: safe }));
-      this.refresh();
-    }));
+    const submit = async (res: NewHabitResult) => {
+      let saved = false;
+      await this.run(async () => {
+        await this.storage.queue(`new:${folder}`, async () => {
+          const { name, kind, unit, goal, freq, days, period, start } = res;
+          if (kind === "routine") {
+            const safe = await this.createRoutineFile(name, folder);
+            const all = (await this.loadHabits(folder)) ?? [];
+            for (const member of res.members) {
+              const h = all.find(x => !x.archived && x.name === nfc(member));
+              if (h) await this.setRoutine(h, safe, true);
+            }
+            if (this.active) new Notice(th($ => $.routine.created, { name: safe }));
+            this.refresh();
+            return;
+          }
+          const safe = safeFileName(name), date = start || fmt(new Date());
+          if (!safe || !validDate(date)) throw new Error("Invalid habit name or start date");
+          const { habitsDir, archiveDir } = this.prefs;
+          const dir = `${folder}/${habitsDir}`;
+          await this.storage.ensureFolder(dir);
+          if (this.storage.sameName(folder, safe, habitsDir, archiveDir)) throw new HabitConflict(safe);
+          const group = res.routine ? (res.newRoutine ? await this.createRoutineFile(res.routine, folder) : res.routine) : "";
+          const key = monthKey(new Date());
+          const fm: string[] = [];
+          if (kind === "measure") {
+            fm.push(`unit: ${JSON.stringify(normalizeUnit(unit))}`);
+            if (Number.isFinite(goal) && goal > 0) fm.push(`monthGoals:`, `  "${key}": ${goal}`);
+          }
+          if (days?.length) fm.push(`weekdays:`, `  "${key}": [${WD_ORDER.filter(d => days.includes(d)).join(", ")}]`);
+          else if (Number.isFinite(freq) && freq > 0) fm.push(`weeklyTimes:`, `  "${key}": ${freq}`);
+          if (Number.isSafeInteger(period) && period > 0) fm.push(`duration: ${period}`);
+          fm.push(`start: ${date}`);
+          if (kind === "items") fm.push(`items: true`);
+          if (group) fm.push(`routine: ${JSON.stringify(group)}`);
+          await this.storage.create(`${dir}/${safe}.md`, `---\n${fm.join("\n")}\n---\n`);
+          if (this.active) new Notice(th($ => $.create.created, { name: safe }));
+          this.refresh();
+        });
+        saved = true;
+      });
+      return saved;
+    };
     this.showModal(new NewHabitModal(this.app, submit, { routines, habits, routine: routine ? nfc(routine) : "" }));
   }
 

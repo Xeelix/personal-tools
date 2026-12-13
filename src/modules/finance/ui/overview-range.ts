@@ -51,6 +51,7 @@ export function renderOverviewRange(app: App, parent: HTMLElement, id: string, s
       trigger.focus({ preventScroll: true });
     };
     trigger.setAttribute("aria-expanded", "true");
+    trigger.focus({ preventScroll: true });
     modal.open();
     shortcuts.querySelector("button")?.focus({ preventScroll: true });
   };

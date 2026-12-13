@@ -1,12 +1,14 @@
 import { accountRootLabel, collator, tf } from "../locale";
-import { prepareFuzzySearch } from "obsidian";
+import { appearanceOf, type Appearance } from "../domain/appearance";
+import { renderBadge } from "./appearance";
+import { prepareFuzzySearch, setIcon } from "obsidian";
 import type { AccountInfo } from "../domain/book-snapshot";
 
 const order = collator({ numeric: true });
 const pageSize = 40;
 
 export function renderAccountChoice(parent: HTMLElement, choices: readonly AccountInfo[], title: string,
-  onChoose: (item: AccountInfo) => void, onClose: () => void, current?: string, focus = true) {
+  onChoose: (item: AccountInfo) => void, onClose: () => void, current?: string, focus = true, icons?: ReadonlyMap<string, Appearance>) {
   const panel = parent.createDiv({ cls: "finance-account-picker" });
   const bar = panel.createDiv({ cls: "finance-picker-bar" });
   const search = bar.createEl("input", { type: "search", cls: "finance-silent-label", placeholder: title, attr: { "aria-label": title } });
@@ -34,8 +36,11 @@ export function renderAccountChoice(parent: HTMLElement, choices: readonly Accou
       }
       const row = options.createEl("button", { type: "button", cls: "finance-picker-option",
         attr: { "data-account": item.account, "aria-pressed": String(current === item.account) } });
-      row.createSpan({ text: item.label });
-      row.createEl("small", { text: detail });
+      if (icons) renderBadge(row, appearanceOf(item.account, icons));
+      const description = row.createSpan();
+      description.createSpan({ text: item.label });
+      description.createEl("small", { text: detail });
+      if (current === item.account) setIcon(row.createSpan({ cls: "finance-choice-check" }), "check");
       row.onclick = () => onChoose(item);
     }
     if (!matches.length) options.createEl("p", { text: choices.length ? tf($ => $.picker.noMatches) : tf($ => $.picker.noOptions), attr: { role: "status" } });
@@ -77,4 +82,5 @@ export function renderAccountChoice(parent: HTMLElement, choices: readonly Accou
   };
   paint();
   if (focus) search.focus();
+  return panel;
 }

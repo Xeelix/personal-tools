@@ -1,7 +1,9 @@
 import { decimalSeparator, tf } from "../locale";
 import { amountText, ExchangePreview, rateFormat, type ExchangeServices } from "./exchange-preview";
 import { localDate } from "../domain/report-period";
-import { Modal, Notice, Platform, type App } from "obsidian";
+import { Modal, Notice, Platform, Scope, setIcon, type App } from "obsidian";
+import { appearanceOf } from "../domain/appearance";
+import { renderBadge } from "./appearance";
 import { renderAccountChoice } from "./account-choice";
 import { labelFinanceDialog } from "./finance-modal";
 import { inflow, OperationCatalog } from "../domain/operation-catalog";
@@ -65,11 +67,14 @@ export class OperationInput extends Modal {
   private draftWarning?: string;
 
   private openingReceipt = false;
-  private openComments = new Map<string, boolean>();
+  private picker?: { anchor: HTMLElement; close: () => void };
+  private removed?: { row: Row; index: number };
+  private icons = new Map<string, AccountCatalog["accounts"][number]>();
   private reconciliations = new Map<string, { key: string; value?: ReconciliationPreview; error?: string }>();
 
   constructor(app: App, private services: InputServices) {
     super(app);
+    this.icons = new Map(services.catalog?.accounts.map(item => [item.account, item]));
     this.choices = new OperationCatalog(services.engine.groups, services.catalog);
     this.exchange = new ExchangePreview(services);
     this.state = services.state;
@@ -81,6 +86,7 @@ export class OperationInput extends Modal {
     const catalogChanged = JSON.stringify(this.choices.catalog) !== JSON.stringify(catalog);
     this.exchange.setSource(priceSource);
     this.choices.catalog = catalog;
+    if (catalogChanged) this.icons = new Map(catalog?.accounts.map(item => [item.account, item]));
     if (!this.saving) this.reconciliations.clear();
     if (!this.displayed || this.saving || this.state.kind !== "draft") return;
     if (!catalogChanged) {
@@ -88,7 +94,7 @@ export class OperationInput extends Modal {
       return;
     }
 
-    const focus = this.contentEl.querySelector<HTMLElement>("[data-focus]:focus")?.dataset.focus;
+    const focus = this.picker?.anchor.dataset.focus ?? this.contentEl.querySelector<HTMLElement>("[data-focus]:focus")?.dataset.focus;
     const editable = this.contentEl.querySelector<HTMLInputElement>('input[type="text"]:focus');
     this.render(focus, false, true);
     const replacement = focus ? this.contentEl.querySelector<HTMLInputElement>(`input[data-focus="${focus}"]`) : null;
@@ -108,7 +114,16 @@ export class OperationInput extends Modal {
     this.setTitle(tf($ => $.entry.newTransaction));
     labelFinanceDialog(this);
     this.render(this.rows.length === 1 ? this.preferredFocus() : this.rows[this.active].entry.id, true);
+    if (!Platform.isMobile && this.rows.length === 1 && this.preferredFocus() === "amount") {
+      const amount = this.contentEl.querySelector<HTMLInputElement>('[data-focus="amount"]');
+      this.contentEl.win.requestAnimationFrame(() => {
+        if (amount?.isConnected && this.contentEl.querySelector(".finance-operation-types button:focus")) {
+          amount.focus({ preventScroll: true });
+        }
+      });
+    }
     this.contentEl.addEventListener("keydown", this.keyboard);
+    this.contentEl.win.addEventListener("resize", this.onResize);
   }
 
   onClose() {
@@ -116,13 +131,17 @@ export class OperationInput extends Modal {
       void this.services.journal.acknowledge(this.state.receipt).catch(error => new Notice(String(error)));
     }
     this.displayed = false;
+    this.picker?.close();
+    this.contentEl.win.removeEventListener("resize", this.onResize);
     this.contentEl.removeEventListener("keydown", this.keyboard);
     this.contentEl.empty();
     this.services.onClosed?.();
   }
 
+  private onResize = () => { if (this.state.kind === "draft") this.updateSaveButton(); };
+
   private keyboard = (event: KeyboardEvent) => {
-    if (event.isComposing || event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || this.saving || this.locked || this.state.kind !== "draft") return;
+    if (this.picker || event.isComposing || event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || this.saving || this.locked || this.state.kind !== "draft") return;
     event.preventDefault();
     if (event.shiftKey) this.addRow();
     else void this.save();
@@ -151,6 +170,7 @@ export class OperationInput extends Modal {
     const payment = inflow(entry.kind) ? "target" : "source";
     const accountSelected = (field: "source" | "target") =>
       this.choices.accountsFor(entry, field).some(({ account }) => account === entry[field]);
+    if (!entry.amount && entry.kind === "Расход") return "amount";
     if (!accountSelected(payment)) return payment;
     if (entry.kind === "Перевод" && !accountSelected("target")) return "target";
     if (this.choices.needsExchange(entry)) return "use-exchange";
@@ -202,14 +222,46 @@ export class OperationInput extends Modal {
     this.render(this.preferredFocus(), true);
   }
 
+  private reviewFirst() {
+    return this.editing && !!this.contentEl.querySelector<HTMLElement>(".finance-input-back")?.offsetWidth;
+  }
+
+  private updateTotals(ready: Row[]) {
+    const totals = this.contentEl.querySelector<HTMLElement>(".finance-draft-totals");
+    if (!totals) return;
+    totals.empty();
+    // Validated ledger amounts have at most ten fractional digits. Never mix currencies.
+    const groups = new Map<string, Map<string, bigint>>();
+    for (const { entry } of ready) {
+      if (movement(entry.kind) || entry.kind === "Сверка") continue;
+      const label = entry.kind === "Расход" ? tf($ => $.labels.expenses) :
+        entry.kind === "Доход" ? tf($ => $.labels.income) : tf($ => $.kinds.refund);
+      const [whole, fraction = ""] = entry.amount.trim().split(/[.,]/);
+      const currency = entry.currency.trim().toUpperCase();
+      const amounts = groups.get(label) ?? new Map<string, bigint>();
+      amounts.set(currency, (amounts.get(currency) ?? 0n) + BigInt(whole + fraction.padEnd(10, "0")));
+      groups.set(label, amounts);
+    }
+    for (const [label, amounts] of groups) for (const [currency, value] of amounts) {
+      const digits = String(value).padStart(11, "0");
+      const amount = digits.slice(0, -10) + "." + digits.slice(-10);
+      const line = totals.createDiv();
+      line.createSpan({ text: label });
+      line.createEl("strong", { text: amountText(amount.replace(/\.?0+$/, ""), currency) });
+    }
+  }
+
   private updateSaveButton() {
     if (!this.saveButton) return;
     const touched = this.rows.filter(row => row.touched);
     const status = this.contentEl.querySelector(".finance-input-progress");
-    const ready = status ? touched.filter(row => !this.rowIssue(row)).length : touched.length;
-    const incomplete = ready < touched.length;
-    status?.setText(tf($ => $.entry.progress, { ready, total: this.rows.length }));
-    this.saveButton.textContent = this.saving ? tf($ => $.actions.saving) : incomplete ? tf($ => $.entry.goToIncomplete) :
+    const ready = status ? touched.filter(row => !this.rowIssue(row)) : touched;
+    if (status) {
+      status.setText(tf($ => $.entry.progress, { ready: ready.length, total: touched.length }));
+      this.updateTotals(ready);
+    }
+    this.saveButton.textContent = this.saving ? tf($ => $.actions.saving) : this.reviewFirst() ? tf($ => $.entry.reviewList) :
+      ready.length < touched.length ? tf($ => $.entry.goToIncomplete) :
       touched.length > 1 ? tf($ => $.entry.saveTransactions, { count: touched.length }) : tf($ => $.actions.save);
   }
 
@@ -258,6 +310,11 @@ export class OperationInput extends Modal {
     const item = this.contentEl.querySelector('[data-row="' + entry.id + '"]');
     const row = item?.querySelector<HTMLElement>(".finance-input-row-summary");
     if (item && row) {
+      const icon = row.querySelector<HTMLElement>(".finance-row-icon")!;
+      icon.empty();
+      const categoryPath = inflow(entry.kind) ? entry.source : entry.target;
+      if (categoryPath && !movement(entry.kind)) renderBadge(icon, appearanceOf(categoryPath, this.icons));
+      else renderBadge(icon, { icon: !operation.touched ? "plus" : movement(entry.kind) ? "arrow-right-left" : entry.kind === "Сверка" ? "scale" : "tag", color: "gray" });
       const sent = entry.amount.trim() ? amountText(entry.amount, entry.currency) : "—";
       const exchange = entry.kind === "Обмен";
       const sentValue = row.querySelector<HTMLElement>(".finance-input-row-sent")!;
@@ -299,6 +356,7 @@ export class OperationInput extends Modal {
 
       row.querySelector<HTMLElement>(".finance-input-row-title")!.setText(title);
       const contextLabel = row.querySelector<HTMLElement>(".finance-input-row-context")!;
+      context = [context, entry.date?.split("-").reverse().join(".")].filter(Boolean).join(" · ");
       contextLabel.setText(context);
       contextLabel.hidden = !context;
       if (row.matches("button")) {
@@ -380,11 +438,11 @@ export class OperationInput extends Modal {
 
   private render(focus?: string, scroll = false, preserveFocus = false) {
     if (!this.displayed) return;
+    this.picker?.close();
     const scrollTop = this.contentEl.querySelector(".finance-input-body")?.scrollTop ?? 0;
     const previousList = this.contentEl.querySelector<HTMLElement>(".finance-input-overview");
     const previousEditor = this.contentEl.querySelector<HTMLElement>(".finance-input-editor");
     if (previousList?.offsetWidth) this.listScrollTop = previousList.scrollTop;
-    this.modalEl.toggleClass("is-finance-expense", this.state.kind === "draft" && this.rows.length === 1 && this.rows[0].entry.kind === "Расход");
     this.modalEl.toggleClass("is-finance-batch", this.state.kind === "draft" && this.rows.length > 1);
     this.contentEl.empty();
     const body = this.contentEl.createDiv({ cls: "finance-input-body" });
@@ -424,6 +482,7 @@ export class OperationInput extends Modal {
       const header = overview.createDiv({ cls: "finance-input-batch" });
       header.createEl("h3", { text: tf($ => $.entry.draft) });
       header.createSpan({ text: listLabel });
+      overview.createDiv("finance-draft-totals");
       const list = overview.createEl("ol", { cls: "finance-input-list" });
       for (const [index, draft] of this.rows.entries()) {
         const id = draft.entry.id;
@@ -549,12 +608,12 @@ export class OperationInput extends Modal {
   }
 
   private setState(state: InputState) {
+    this.removed = undefined;
     this.state = state;
     this.rows = state.rows.length ? state.rows : [this.newRow()];
     this.active = 0;
     this.editing = false;
     this.listScrollTop = 0;
-    this.openComments.clear();
     this.reconciliations.clear();
     this.draftWarning = undefined;
     this.reportRestoredDraft();
@@ -565,6 +624,7 @@ export class OperationInput extends Modal {
       cls: "finance-input-row-summary finance-input-row-button finance-silent-label", type: "button",
     }) : parent.createDiv({ cls: "finance-input-row-summary" });
     summary.dataset.action = label;
+    summary.createSpan({ cls: "finance-row-icon" });
     const heading = summary.createSpan({ cls: "finance-input-row-heading" });
     heading.createSpan({ cls: "finance-input-row-title" });
     heading.createSpan({ cls: "finance-input-row-context", attr: { hidden: "" } });
@@ -597,6 +657,7 @@ export class OperationInput extends Modal {
       container: HTMLElement, title: string, attrs: Record<string, string> = {}, unit?: string) => {
       const label = fieldLabel(container, title);
       const slot = unit ? label.createSpan({ cls: "finance-input-number-unit" }) : label;
+      if (field === "narration") label.addClass("finance-note-field");
       const control = slot.createEl("input", { value: entry[field], attr: { type: "text", ...attrs } });
       if (unit) {
         const suffix = slot.createSpan({
@@ -620,6 +681,7 @@ export class OperationInput extends Modal {
       for (const [value, text] of options) control.createEl("option", { text, value });
       control.value = selected;
       setup(field, label, control);
+      if (field === "kind") control.options[0].disabled = true;
       control.onchange = () => {
         this.edit(row, () => update(control.value));
         this.render(field);
@@ -644,8 +706,24 @@ export class OperationInput extends Modal {
     };
     const kinds = this.services.engine.operationKinds.map((kind): [string, string] => [kind, tf($ => $.kinds[kindKeys[kind]])]);
     kinds.push([openingLabel, tf($ => $.reconciliation.opening)]);
-    select("kind", area, tf($ => $.entry.transactionType), kinds, changeKind, undefined, operationValue(entry));
+    const tabs = area.createDiv({ cls: "finance-operation-types", attr: { role: "group", "aria-label": tf($ => $.entry.transactionType) } });
+    const quick: OperationKind[] = ["Расход", "Доход", "Перевод", "Возврат"];
+    for (const kind of quick) {
+      const button = tabs.createEl("button", { text: tf($ => $.kinds[kindKeys[kind]]),
+        attr: { type: "button", "aria-pressed": String(entry.kind === kind), "data-focus": kind } });
+      button.onclick = () => {
+        if (entry.kind === kind) return;
+        this.edit(row, () => changeKind(kind));
+        this.render(kind);
+      };
+    }
+    const other = kinds.filter(([value]) => !quick.some(kind => kind === value));
+    select("kind", tabs, tf($ => $.entry.transactionType), other, value => {
+      if (value) changeKind(value);
+    }, tf($ => $.entry.moreTypes), quick.includes(entry.kind) ? "" : operationValue(entry));
 
+
+    tabs.toggleClass("has-other", !quick.includes(entry.kind));
     const money = (container: HTMLElement, received = false) => {
       const { choices, unrestricted } = this.choices.units(entry, received);
       const group = container.createDiv({ cls: "finance-input-money" });
@@ -673,35 +751,32 @@ export class OperationInput extends Modal {
       }
     };
 
-    let closePicker: (() => void) | undefined;
     const account = (container: HTMLElement, field: "source" | "target", title: string, category = false) => {
       const choices = this.choices.accountsFor(entry, field);
       const selected = choices.find(account => account.account === entry[field]);
       const label = fieldLabel(container, title);
+      label.addClass("finance-account-field");
       const choose = label.createEl("button", { cls: "finance-choose", attr: { type: "button", "aria-expanded": "false" } });
-      choose.createSpan({ text: selected ? selected.label || nameOf(selected.account) : entry[field] || (category ? tf($ => $.entry.selectCategory) : tf($ => $.entry.selectAccount)) });
-      if (selected) {
-        const parent = selected.account.split(":").slice(1, -1).join(" › ");
-        const context = [...new Set([parent, selected.currencies.join(", "), selected.investment ? tf($ => $.directory.investments) : ""])]
-          .filter(Boolean).join(" · ");
-        if (context) choose.createSpan({ cls: "finance-muted", text: context });
-      }
+      const text = selected ? selected.label || nameOf(selected.account) : entry[field] || (category ? tf($ => $.entry.selectCategory) : tf($ => $.entry.selectAccount));
+      if (selected) renderBadge(choose, appearanceOf(selected.account, this.icons));
+      const context = selected?.account.split(":").slice(1, -1).join(" › ");
+      choose.createSpan({ text: context && choices.some(item => item !== selected && item.label === text) ? `${context} › ${text}` : text });
+      setIcon(choose.createSpan({ cls: "finance-choice-chevron" }), "chevron-down");
+      choose.setAttribute("aria-label", `${title}: ${text}`);
       setup(field, label, choose);
       choose.onclick = () => {
-        const expanded = choose.getAttribute("aria-expanded") === "true";
-        closePicker?.();
-        if (expanded) return;
-        const slot = label.parentElement!.createDiv("finance-input-picker");
-        label.after(slot);
-        choose.setAttribute("aria-expanded", "true");
+        if (this.picker?.anchor === choose) return this.picker.close();
+        this.picker?.close();
         const close = () => {
-          slot.remove();
+          if (this.picker?.anchor !== choose) return;
+          this.picker = undefined;
+          this.app.keymap.popScope(scope);
+          listeners.abort();
+          panel.remove();
           choose.setAttribute("aria-expanded", "false");
-          closePicker = undefined;
-          choose.focus();
+          if (this.displayed) choose.focus({ preventScroll: true });
         };
-        closePicker = close;
-        renderAccountChoice(slot, choices, category ? tf($ => $.entry.findCategory) : tf($ => $.entry.findAccount), selected => {
+        const panel = renderAccountChoice(this.contentEl, choices, category ? tf($ => $.entry.findCategory) : tf($ => $.entry.findAccount), selected => {
           if (!this.choices.accountsFor(entry, field).some(({ account }) => account === selected.account)) {
             new Notice(tf($ => $.entry.directoryRefreshed));
             this.render(field);
@@ -712,25 +787,66 @@ export class OperationInput extends Modal {
             this.choices.defaults(entry, false);
           });
           this.render(field);
-        }, close, entry[field]);
+        }, close, entry[field], false, this.icons);
+        const scope = new Scope(this.scope);
+        scope.register([], "Escape", () => { close(); return false; });
+        this.app.keymap.pushScope(scope);
+        const listeners = new AbortController();
+        const { signal } = listeners;
+        this.picker = { anchor: choose, close };
+        choose.setAttribute("aria-expanded", "true");
+        panel.addClass("finance-choice-popup");
+        const position = () => {
+          const box = choose.getBoundingClientRect();
+          const win = choose.win;
+          const viewport = win.visualViewport;
+          const top = viewport?.offsetTop ?? 0;
+          const height = viewport?.height ?? win.innerHeight;
+          const below = top + height - box.bottom;
+          const above = box.top - top;
+          const full = Platform.isPhone || win.innerWidth < 540 || Math.max(above, below) < 200;
+          const width = full ? win.innerWidth - 16 : Math.min(Math.max(320, box.width), win.innerWidth - 16);
+          const limit = (full ? height : Math.max(above, below)) - 16;
+          panel.toggleClass("is-phone", full);
+          panel.setCssProps({
+            "--choice-width": `${width}px`, "--choice-height": `${limit}px`,
+            "--choice-left": `${full ? 8 : Math.max(8, Math.min(box.right - width, win.innerWidth - width - 8))}px`,
+            "--choice-top": `${full ? top + 8 : below >= above ? box.bottom + 5 : box.top - 5}px`,
+            "--choice-offset": !full && above > below ? "-100%" : "0%",
+          });
+        };
+        position();
+        if (typeof panel.showPopover === "function") {
+          panel.setAttribute("popover", "auto");
+          panel.addEventListener("toggle", () => { if (!panel.matches(":popover-open")) close(); }, { signal });
+          panel.showPopover();
+        }
+        choose.win.addEventListener("resize", position, { signal });
+        choose.win.visualViewport?.addEventListener("resize", position, { signal });
+        choose.doc.addEventListener("pointerdown", e => {
+          if (!e.composedPath().includes(panel) && !e.composedPath().includes(choose)) close();
+        }, { capture: true, signal });
+        panel.addEventListener("focusout", e => {
+          if (e.relatedTarget && !panel.contains(e.relatedTarget as Node)) close();
+        }, { signal });
+        panel.querySelector("input")?.focus({ preventScroll: true });
       };
     };
 
     switch (entry.kind) {
       case "Расход":
-        if (this.rows.length === 1) input("narration", area, tf($ => $.entry.comment));
         money(area);
         account(area, "source", tf($ => $.entry.fromAccount));
         account(area, "target", tf($ => $.history.category), true);
         break;
       case "Доход":
-        account(area, "target", tf($ => $.entry.toAccount));
         money(area);
+        account(area, "target", tf($ => $.entry.toAccount));
         account(area, "source", tf($ => $.entry.incomeCategory), true);
         break;
       case "Возврат":
-        account(area, "target", tf($ => $.entry.toAccount));
         money(area);
+        account(area, "target", tf($ => $.entry.toAccount));
         account(area, "source", tf($ => $.entry.originalExpenseCategory), true);
         break;
       case "Сверка": {
@@ -787,31 +903,22 @@ export class OperationInput extends Modal {
         this.render("date");
       }
     };
-    if (entry.kind !== "Расход" || this.rows.length > 1) {
-      const commentId = `finance-input-comment-${entry.id}`;
-      const reveal = extra.createEl("button", {
-        cls: "finance-input-link",
-        attr: { type: "button", "aria-controls": commentId, "data-focus": "comment" },
-      });
-      const commentField = extra.createDiv({ cls: "finance-input-comment", attr: { id: commentId } });
-      const narration = input("narration", commentField, tf($ => $.entry.comment));
-      const showComment = (expanded: boolean) => {
-        reveal.setAttribute("aria-expanded", String(expanded));
-        reveal.setText(expanded ? tf($ => $.entry.hideComment) : tf($ => $.entry.addComment));
-        commentField.hidden = !expanded;
-      };
-      const override = this.openComments.get(entry.id);
-      showComment(error?.field === "narration" || (override ?? Boolean(entry.narration)));
-      reveal.onclick = () => {
-        const expanded = Boolean(commentField.hidden);
-        this.openComments.set(entry.id, expanded);
-        showComment(expanded);
-        if (expanded) narration.focus();
-      };
-    }
+    input("narration", area, tf($ => $.entry.comment), { placeholder: tf($ => $.entry.comment) });
     if (error && !error.field)
       area.createDiv({ text: error.message, cls: "finance-input-error finance-input-field-error", attr: { role: "alert" } });
     const actions = area.createDiv({ cls: "finance-input-row-actions" });
+    if (this.removed) {
+      const removed = this.removed;
+      actions.createEl("button", { text: tf($ => $.entry.undoRemove), attr: { type: "button", "data-focus": "undo-row" } }).onclick = () => {
+        this.removed = undefined;
+        this.active = Math.min(removed.index, this.rows.length);
+        this.rows.splice(this.active, 0, removed.row);
+        this.issue = undefined;
+        this.editing = true;
+        this.persist();
+        this.render(this.preferredFocus(), true);
+      };
+    }
     if (row.touched) {
       actions.createEl("button", { text: tf($ => $.entry.duplicate), attr: { type: "button", "data-focus": "duplicate" } }).onclick = () => {
         this.rows.splice(this.active + 1, 0, { touched: true, entry: { ...entry, id: newId() } });
@@ -825,8 +932,8 @@ export class OperationInput extends Modal {
     actions.createEl("button", {
       text: this.rows.length === 1 ? tf($ => $.entry.clearDraft) : tf($ => $.entry.removeRow), attr: { type: "button", "data-focus": "remove-row" },
     }).onclick = () => {
+      this.removed = this.rows.length > 1 && row.touched ? { row, index: this.active } : undefined;
       this.rows.splice(this.active, 1);
-      this.openComments.delete(entry.id);
       if (!this.rows.length) this.rows.push(this.newRow());
       this.active = Math.min(this.active, this.rows.length - 1);
       this.issue = undefined;
@@ -837,6 +944,12 @@ export class OperationInput extends Modal {
 
   private async save() {
     if (this.saving || this.locked || this.state.kind !== "draft") return;
+    if (this.picker) return;
+    if (this.reviewFirst()) {
+      this.editing = false;
+      this.render(this.rows[this.active].entry.id, true);
+      return;
+    }
     const rows = this.rows.filter(({ touched }) => touched);
     if (!rows.length) {
       this.active = 0;

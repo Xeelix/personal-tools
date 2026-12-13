@@ -62,9 +62,11 @@ export class NumberModal extends Modal {
       const [H, M] = splitHM(this.value || 0);
       const hIn = row.createEl("input", { type: "number", attr: { min: "0", step: "1", inputmode: "numeric" } });
       hIn.addClass("hg-modal-input");
+      hIn.setAttribute("aria-label", th($ => $.units.hours));
       row.createSpan({ cls: "hg-modal-unit", text: th($ => $.units.hours) });
       const mIn = row.createEl("input", { type: "number", attr: { min: "0", max: "59", step: "1", inputmode: "numeric" } });
       mIn.addClass("hg-modal-input");
+      mIn.setAttribute("aria-label", th($ => $.units.minutes));
       row.createSpan({ cls: "hg-modal-unit", text: th($ => $.units.minutes) });
       if (this.value) { hIn.value = String(H); mIn.value = String(M); }
       read = () => (parseInt(hIn.value, 10) || 0) + (parseInt(mIn.value, 10) || 0) / 60;

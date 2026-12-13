@@ -213,3 +213,57 @@ export async function verifyOperations(ev, wait, pressKey) {
   await wait("!" + dialog + "?.isConnected");
   console.log("Форма провела покупку, показала расхождение и записала подтверждённый остаток 280 TRY на начало следующего дня. Квитанции открыли исходники, замена журнала сохранила черновик.");
 }
+export async function verifyForms(ev, wait, pressKey, resize) {
+  const node = s => `document.querySelector(${JSON.stringify(s)})`;
+  const click = async s => { await wait(node(s)); await ev(node(s) + '.click()'); };
+  const field = name => `.finance-operation-modal [data-focus=${name}]`;
+  const amount = value => ev(`{const el=${node(field('amount'))};el.value='${value}';el.dispatchEvent(new Event('input',{bubbles:true}))}`);
+  const rect = () => ev(`[${node('.finance-operation-modal')}.offsetHeight,${node(field('save'))}.getBoundingClientRect().top]`);
+  const choose = async (name, path) => {
+    const before = await rect();
+    await click(field(name));
+    assert.deepEqual(await rect(), before, 'Choosing must not move the form');
+    await click(`.finance-picker-option[data-account="${path}"]`);
+  };
+  await resize(1200, 850);
+  await click('.finance-quick-expense');
+  await wait('document.activeElement === ' + node(field('amount')));
+  await click(field('source'));
+  await wait(node('.finance-picker-bar input:focus'));
+  await pressKey('Escape', 'Escape', 27);
+  await wait('document.activeElement === ' + node(field('source')));
+  await choose('source','Assets:Cash');
+  await choose('target','Expenses:Food');
+  await amount('35');
+  await click(field('add-row'));
+  await choose('target','Expenses:Home');
+  await amount('20');
+  const row = '.finance-input-overview .finance-input-row-button';
+  await click(row);
+  assert.equal(await ev(node(field('amount'))+'.value'), '35');
+  await amount('36');
+  const total = node('.finance-draft-totals');
+  assert.match(await ev(total+'.innerText'), /56/);
+  await click(field('remove-row'));
+  await click(field('undo-row'));
+  await resize(375,780,true);
+  await wait(node('.finance-input-back')+'.offsetWidth>0');
+  await click('.finance-input-back');
+  assert.match(await ev(total+'.innerText'), /56/);
+  await click(row);
+  await choose('target','Expenses:Food');
+  await click(field('save'));
+  assert.ok(await ev(node(row)+'.offsetWidth>0'));
+  await click(field('save'));
+  await wait(node('.finance-input-row-button')+' && !'+node(field('save')));
+  const journal = await ev("app.vault.adapter.read('personal-tools/finance/journal.beancount.md')");
+  assert.match(journal,/Expenses:Food  +36 TRY/);
+  assert.match(journal,/Expenses:Home  +20 TRY/);
+  await click('.finance-input-footer .mod-cta');
+  await ev("app.commands.executeCommandById('personal-tools:habits-create')");
+  await wait(node('.hg-nh'));
+  await click('.hg-nh [data-kind=measure]');
+  assert.ok(await ev(node('.hg-nh .mod-cta')+'.getBoundingClientRect().bottom <= innerHeight'));
+  await pressKey('Escape','Escape',27);
+  console.log('Forms: stationary picker, batch edit, undo, mobile review, journal and habit controls');
+}

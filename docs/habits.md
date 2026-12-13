@@ -6,6 +6,8 @@
 
 Create a check-off habit named Walk in **PT → Habits**. In the day view, tap the checkmark to record a walk and tap again to undo. The weekly view shows progress: `1/4` means one of four planned days is complete. Select the date or range to open the calendar. In the weekly grid the date selects a day; the habit cell changes its record, including past days.
 
+**More options** contains the start date and routine. For checkmarks and action lists, set a duration here to start a challenge.
+
 ## Choose a format
 
 - A checkmark records whether something happened.

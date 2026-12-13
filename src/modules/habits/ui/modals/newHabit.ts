@@ -1,4 +1,4 @@
-import { Notice, Modal } from "obsidian";
+import { Notice, Modal, setIcon } from "obsidian";
 import type { App } from "obsidian";
 import { UNIT_HOURS, UNIT_MINUTES, UNIT_PAGES, WD_ORDER } from "../../domain/constants";
 import { dateLabel, dayName, th, unitLabel } from "../../locale";
@@ -23,11 +23,12 @@ interface NewHabitState {
 }
 
 export class NewHabitModal extends Modal {
-  private onSubmit: (r: NewHabitResult) => void | Promise<void>;
+  private onSubmit: (r: NewHabitResult) => Promise<boolean>;
   private ctx: NewHabitContext;
-  constructor(app: App, onSubmit: (r: NewHabitResult) => void | Promise<void>, ctx?: NewHabitContext) { super(app); this.onSubmit = onSubmit; this.ctx = ctx || { routines: [], habits: [] }; }
+  constructor(app: App, onSubmit: (r: NewHabitResult) => Promise<boolean>, ctx?: NewHabitContext) { super(app); this.onSubmit = onSubmit; this.ctx = ctx || { routines: [], habits: [] }; }
   onOpen() {
     const { contentEl } = this;
+    this.modalEl.addClass("hg-create-modal");
     contentEl.addClass("hg-nh");
     this.titleEl.setText(th($ => $.create.title));
     const S: NewHabitState = { name: "", kind: "check", unit: UNIT_HOURS, customUnit: "", goalH: "", goalM: "", goalN: "", freq: 0, mode: "count", days: [], period: 0, customPeriod: false, start: "", routine: this.ctx.routine || "", newRoutine: false, members: [] };
@@ -48,27 +49,21 @@ export class NewHabitModal extends Modal {
       return fmtQty(v, u);
     };
 
-    const lab = (parent: HTMLElement, text: string, hint?: string) => {
-      const r = parent.createDiv({ cls: "hg-nh-label" });
-      r.createSpan({ text });
-      if (hint) r.createSpan({ cls: "hg-nh-hint", text: hint });
-    };
-
-    const nameBox = contentEl.createDiv({ cls: "hg-nh-sec" });
-    lab(nameBox, th($ => $.create.name));
-    const nameIn = nameBox.createEl("input", { type: "text", cls: "hg-nh-input", attr: { placeholder: th($ => $.create.nameExample) } });
-    nameIn.addEventListener("input", () => { S.name = nameIn.value.trim(); sum(); });
-    nameIn.focus();
-
-    const body = contentEl.createDiv({ cls: "hg-nh-body" });
-    const sumBox = contentEl.createDiv({ cls: "hg-nh-sum" });
+    const body = contentEl.createDiv("hg-nh-body");
+    const nameIn = body.createEl("input", { attr: { type: "text", "aria-label": th($ => $.create.name) } });
+    const types = body.createDiv({ cls: "hg-nh-types", attr: { role: "group", "aria-label": th($ => $.create.type) } });
+    const detail = body.createDiv("hg-nh-note");
+    const measure = body.createDiv();
+    const schedule = body.createDiv();
+    const members = body.createDiv();
+    const sumBox = body.createDiv("hg-nh-sum");
     const btns = contentEl.createDiv({ cls: "hg-modal-btns" });
     btns.createEl("button", { text: th($ => $.ui.cancel) }).addEventListener("click", () => this.close());
     const ok = btns.createEl("button", { cls: "mod-cta", text: th($ => $.ui.create) });
 
     const sum = () => {
       sumBox.empty();
-      sumBox.createDiv({ cls: "hg-nh-sumt", text: th($ => $.create.preview) });
+      sumBox.setAttribute("aria-label", th($ => $.create.preview));
       const parts: string[] = [];
       if (S.kind === "routine") {
         parts.push(th($ => $.routine.title), S.members.length ? th($ => $.routine.habitCount, { count: S.members.length }) : th($ => $.routine.noHabits));
@@ -88,144 +83,134 @@ export class NewHabitModal extends Modal {
       line.createSpan({ text: parts.join(" · ") });
     };
 
-    const chip = (parent: HTMLElement, text: string, on: boolean, fn: () => void, disabled?: boolean) => {
-      const c = parent.createEl("button", { cls: "hg-nh-chip" + (on ? " is-on" : ""), text,
-        attr: { type: "button", "aria-pressed": String(on) } });
-      c.disabled = !!disabled;
-      c.addEventListener("click", fn);
-    };
-    const numIn = (parent: HTMLElement, key: "goalH" | "goalM" | "goalN") => {
-      const i = parent.createEl("input", { type: "number", cls: "hg-nh-num", attr: { min: "0", inputmode: "numeric", placeholder: "0" } });
-      i.value = S[key] || "";
-      if (key === "goalN") i.addClass("hg-nh-num-wide");
-      i.addEventListener("input", () => { S[key] = i.value; sum(); });
-    };
-
-    const draw = () => {
-      body.empty();
-      const ks = body.createDiv({ cls: "hg-nh-sec" });
-      lab(ks, th($ => $.create.type));
-      const kinds: [NewHabitKind, string, string][] = [
+    const kinds: [NewHabitKind, string, string][] = [
         ["check", th($ => $.create.checkType), th($ => $.create.checkHint)],
         ["measure", th($ => $.create.measureType), th($ => $.create.measureHint)],
         ["items", th($ => $.create.itemsType), th($ => $.create.itemsHint)],
         ["routine", th($ => $.create.routineType), th($ => $.create.routineHint)],
       ];
-      for (const [k, t, sub] of kinds) {
-        const card = ks.createDiv({ cls: "hg-nh-kind" + (S.kind === k ? " is-on" : "") });
-        const head = card.createDiv({ cls: "hg-nh-khead" });
-        head.createSpan({ cls: "hg-nh-radio" });
-        head.createSpan({ cls: "hg-nh-ktitle", text: t });
-        card.createDiv({ cls: "hg-nh-ksub", text: sub });
-        head.addEventListener("click", () => { S.kind = k; draw(); });
-        card.querySelector(".hg-nh-ksub")?.addEventListener("click", () => { S.kind = k; draw(); });
-        if (k === "measure" && S.kind === "measure") {
-          const ex = card.createDiv({ cls: "hg-nh-extra" });
-          lab(ex, th($ => $.create.unit));
-          const row = ex.createDiv({ cls: "hg-nh-chips" });
-          for (const u of [UNIT_HOURS, UNIT_PAGES, "km"]) chip(row, unitLabel(u), S.unit === u, () => { S.unit = u; draw(); });
-          chip(row, th($ => $.create.customUnitOption), S.unit === "custom", () => { S.unit = "custom"; draw(); });
-          if (S.unit === "custom") {
-            const ci = ex.createEl("input", { type: "text", cls: "hg-nh-input", attr: { placeholder: th($ => $.create.unitExample) } });
-            ci.value = S.customUnit;
-            ci.addEventListener("input", () => { S.customUnit = ci.value; sum(); });
-            ci.focus();
-          }
-          lab(ex, th($ => $.goals.dailyGoal), th($ => $.ui.optional));
-          const g = ex.createDiv({ cls: "hg-nh-goal" });
-          const u = unitName();
-          if (u === UNIT_HOURS || u === UNIT_MINUTES) {
-            numIn(g, "goalH"); g.createSpan({ text: th($ => $.units.hours) });
-            numIn(g, "goalM"); g.createSpan({ text: th($ => $.units.minutes) });
-          } else {
-            numIn(g, "goalN"); g.createSpan({ text: unitLabel(u) });
-          }
-        }
-      }
-      nameIn.placeholder = S.kind === "routine" ? th($ => $.create.routineExample) : th($ => $.create.nameExample);
-      if (S.kind === "routine") { drawMembers(); sum(); return; }
-      const fs = body.createDiv({ cls: "hg-nh-sec" });
-      lab(fs, th($ => $.create.frequency), th($ => $.goals.monthlyHint));
-      const mr = fs.createDiv({ cls: "hg-nh-chips" });
-      chip(mr, th($ => $.goals.timesPerWeek), S.mode === "count", () => { S.mode = "count"; draw(); });
-      chip(mr, th($ => $.goals.specificDays), S.mode === "days", () => { S.mode = "days"; draw(); });
-      const fr = fs.createDiv({ cls: "hg-nh-chips" });
-      if (S.mode === "count") {
-        chip(fr, th($ => $.goals.daily), S.freq === 0, () => { S.freq = 0; draw(); });
-        for (let n = 1; n <= 6; n++) chip(fr, th($ => $.goals.weeklyFrequency, { count: n }), S.freq === n, () => { S.freq = n; draw(); });
-      } else {
-        for (const d of WD_ORDER) chip(fr, dayName(d), S.days.includes(d), () => { S.days = S.days.includes(d) ? S.days.filter((x) => x !== d) : [...S.days, d]; draw(); });
-        fs.createDiv({ cls: "hg-nh-note", text: th($ => $.goals.weekdaysHint) });
-      }
-      const ps = body.createDiv({ cls: "hg-nh-sec" });
-      const noPeriod = S.kind === "measure";
-      lab(ps, th($ => $.challenge.duration), noPeriod ? th($ => $.create.measureDurationHint) : th($ => $.create.durationHint));
-      const pr = ps.createDiv({ cls: "hg-nh-chips" });
-      chip(pr, th($ => $.ui.none), !noPeriod && S.period === 0 && !S.customPeriod, () => { S.period = 0; S.customPeriod = false; draw(); }, noPeriod);
-      for (const n of [30, 66, 100]) chip(pr, th($ => $.units.daysShort, { days: n }), !noPeriod && S.period === n && !S.customPeriod, () => { S.period = n; S.customPeriod = false; draw(); }, noPeriod);
-      chip(pr, th($ => $.challenge.customDuration), !noPeriod && S.customPeriod, () => { S.customPeriod = true; draw(); }, noPeriod);
-      if (!noPeriod && S.customPeriod) {
-        const r = ps.createDiv({ cls: "hg-nh-goal" });
-        const i = r.createEl("input", { type: "number", cls: "hg-nh-num", attr: { min: "1", inputmode: "numeric", placeholder: th($ => $.create.durationExample) } });
-        i.addClass("hg-nh-num-wide");
-        if (S.period) i.value = String(S.period);
-        i.addEventListener("input", () => { S.period = parseInt(i.value, 10) || 0; sum(); });
-        r.createSpan({ text: th($ => $.units.days) });
-        i.focus();
-      }
-      const startD = toDate(S.start);
-      if (!noPeriod && S.period > 0) ps.createDiv({ cls: "hg-nh-note", text: th($ => $.create.challengePreview, { start: dateLabel(startD), end: dateLabel(addDays(startD, S.period - 1)) }) });
-      const ss = body.createDiv({ cls: "hg-nh-sec" });
-      lab(ss, th($ => $.challenge.startDate), th($ => $.challenge.startHint));
-      const sin = ss.createEl("input", { type: "date", cls: "hg-nh-input hg-nh-date" });
-      sin.value = S.start;
-      sin.addEventListener("change", () => { S.start = sin.value || fmt(today); draw(); });
-      const rs = body.createDiv({ cls: "hg-nh-sec" });
-      lab(rs, th($ => $.create.pickRoutine), th($ => $.create.routineOptional));
-      const rr = rs.createDiv({ cls: "hg-nh-chips" });
-      chip(rr, th($ => $.ui.none), !S.newRoutine && !S.routine, () => { S.routine = ""; S.newRoutine = false; draw(); });
-      for (const r of ctx.routines) chip(rr, r, !S.newRoutine && S.routine === r, () => { S.routine = r; S.newRoutine = false; draw(); });
-      chip(rr, th($ => $.create.newRoutine), S.newRoutine, () => { S.newRoutine = true; S.routine = ""; draw(); });
-      if (S.newRoutine) {
-        const ni = rs.createEl("input", { type: "text", cls: "hg-nh-input", attr: { placeholder: th($ => $.create.routineExample) } });
-        ni.value = S.routine;
-        ni.addEventListener("input", () => { S.routine = ni.value.trim(); sum(); });
-        ni.focus();
-      }
+    const icons = { check: "circle-check", measure: "book-open", items: "list-checks", routine: "layers" };
+    for (const [kind, text, hint] of kinds) {
+      const button = types.createEl("button", { attr: { type: "button", "data-kind": kind } });
+      setIcon(button.createSpan(), icons[kind]);
+      button.createSpan({ text });
+      button.onclick = () => { S.kind = kind; detail.setText(hint); refresh(); };
+    }
+    const field = (parent: HTMLElement, title: string) => {
+      const label = parent.createEl("label", { cls: "hg-nh-field" });
+      label.createSpan({ text: title });
+      return label;
+    };
+    const select = (parent: HTMLElement, title: string, values: string[]) => {
+      const control = field(parent, title).createEl("select", { cls: "dropdown" });
+      for (const value of values) control.createEl("option", { text: value });
+      return control;
+    };
+    const units = [UNIT_HOURS, UNIT_MINUTES, UNIT_PAGES, "km", "custom"];
+    const unit = select(measure, th($ => $.create.unit), units.map(u => u === "custom" ? th($ => $.create.customUnitOption) : unitLabel(u)));
+    const custom = measure.createEl("input", { attr: { type: "text", placeholder: th($ => $.create.unitExample), "aria-label": th($ => $.create.unit) } });
+    const goal = measure.createDiv("hg-nh-field");
+    goal.createSpan({ text: th($ => $.goals.dailyGoal) });
+    const inputs = goal.createDiv("hg-nh-amount");
+    const number = (key: "goalH" | "goalM" | "goalN", title: string) => {
+      const label = inputs.createEl("label");
+      const input = label.createEl("input", { attr: { type: "number", min: "0", step: key === "goalN" ? "any" : "1",
+        inputmode: key === "goalN" ? "decimal" : "numeric", placeholder: "0", "aria-label": title } });
+      if (key === "goalM") input.max = "59";
+      if (key !== "goalN") label.createSpan({ text: title });
+      input.oninput = () => { S[key] = input.value; sum(); };
+      return label;
+    };
+    const hours = number("goalH", th($ => $.units.hours));
+    const minutes = number("goalM", th($ => $.units.minutes));
+    const amount = number("goalN", th($ => $.goals.dailyGoal));
+    const frequency = select(schedule, th($ => $.create.frequency), [th($ => $.goals.daily),
+      ...Array.from({ length: 6 }, (_, index) => th($ => $.goals.weeklyFrequency, { count: index + 1 })), th($ => $.goals.specificDays)]);
+    const weekdays = schedule.createDiv("hg-nh-days");
+    for (const day of WD_ORDER) {
+      const button = weekdays.createEl("button", { text: dayName(day), attr: { type: "button", "aria-pressed": "false" } });
+      button.onclick = () => {
+        S.days = S.days.includes(day) ? S.days.filter(d => d !== day) : [...S.days, day];
+        button.setAttribute("aria-pressed", String(S.days.includes(day)));
+        sum();
+      };
+    }
+    const extra = schedule.createEl("details");
+    extra.createEl("summary", { text: th($ => $.create.moreOptions) });
+    const start = field(extra, th($ => $.challenge.startDate)).createEl("input", { attr: { type: "date", required: "" } });
+    start.value = S.start;
+    const challenge = extra.createDiv();
+    const presets = [0, 30, 66, 100];
+    const period = select(challenge, th($ => $.challenge.duration), [...presets.map(days => days ? th($ => $.units.daysShort, { days }) : th($ => $.ui.none)), th($ => $.challenge.customDuration)]);
+    const duration = challenge.createEl("input", { attr: { type: "number", min: "1", required: "", inputmode: "numeric",
+      placeholder: th($ => $.create.durationExample), "aria-label": th($ => $.challenge.duration) } });
+    const range = challenge.createDiv("hg-nh-note");
+    const routine = select(extra, th($ => $.create.pickRoutine), [th($ => $.ui.none), ...ctx.routines, th($ => $.create.newRoutine)]);
+    routine.selectedIndex = ctx.routines.indexOf(S.routine) + 1;
+    const newName = extra.createEl("input", { attr: { type: "text", required: "", placeholder: th($ => $.create.routineExample), "aria-label": th($ => $.create.newRoutine) } });
+    members.createDiv({ text: th($ => $.create.groupHabits) });
+    if (!ctx.habits.length) members.createDiv({ cls: "hg-nh-note", text: th($ => $.create.noHabitsToGroup) });
+    for (const habit of ctx.habits) {
+      const label = members.createEl("label", { cls: "hg-nh-member" });
+      const check = label.createEl("input", { attr: { type: "checkbox" } });
+      check.disabled = !!habit.routine;
+      label.createSpan({ text: habit.name });
+      if (habit.routine) label.createSpan({ cls: "hg-nh-note", text: th($ => $.create.routineMembership, { name: habit.routine }) });
+      check.onchange = () => { S.members = check.checked ? [...S.members, habit.name] : S.members.filter(n => n !== habit.name); sum(); };
+    }
+    members.createDiv({ cls: "hg-nh-note", text: th($ => $.create.routineRules) });
+    const refresh = () => {
+      for (const button of types.querySelectorAll("button")) button.setAttribute("aria-pressed", String(button.dataset.kind === S.kind));
+      const group = S.kind === "routine";
+      nameIn.placeholder = group ? th($ => $.create.routineExample) : th($ => $.create.nameExample);
+      members.hidden = !group;
+      measure.hidden = S.kind !== "measure";
+      schedule.hidden = group;
+      challenge.hidden = S.kind === "measure";
+      S.unit = units[unit.selectedIndex];
+      S.customUnit = custom.value;
+      custom.hidden = S.unit !== "custom";
+      const time = [UNIT_HOURS, UNIT_MINUTES].includes(unitName());
+      hours.hidden = minutes.hidden = !time;
+      amount.hidden = time;
+      S.mode = frequency.selectedIndex === 7 ? "days" : "count";
+      S.freq = S.mode === "count" ? frequency.selectedIndex : 0;
+      weekdays.hidden = S.mode !== "days";
+      S.start = start.value;
+      S.customPeriod = period.selectedIndex === presets.length;
+      duration.hidden = !S.customPeriod;
+      S.period = S.customPeriod ? Number(duration.value) : presets[period.selectedIndex];
+      const end = S.start && S.period > 0 ? addDays(toDate(S.start), S.period - 1) : null;
+      range.setText(end && Number.isFinite(end.getTime()) ? th($ => $.create.challengePreview, { start: dateLabel(toDate(S.start)), end: dateLabel(end) }) : "");
+      S.newRoutine = routine.selectedIndex === ctx.routines.length + 1;
+      newName.hidden = !S.newRoutine;
+      S.routine = S.newRoutine ? newName.value.trim() : ctx.routines[routine.selectedIndex - 1] ?? "";
       sum();
     };
-
-    const drawMembers = () => {
-      const ms = body.createDiv({ cls: "hg-nh-sec" });
-      lab(ms, th($ => $.create.groupHabits), th($ => $.create.groupHint));
-      const box = ms.createDiv({ cls: "hg-nh-mem" });
-      if (!ctx.habits.length) box.createDiv({ cls: "hg-nh-note", text: th($ => $.create.noHabitsToGroup) });
-      for (const h of ctx.habits) {
-        const locked = !!h.routine;
-        const on = S.members.includes(h.name);
-        const row = box.createDiv({ cls: "hg-nh-memrow" + (locked ? " is-locked" : "") });
-        row.createSpan({ cls: "hg-nh-box" + (on ? " is-on" : ""), text: on ? "✓" : "" });
-        row.createSpan({ cls: "hg-nh-memname", text: h.name });
-        if (locked) row.createSpan({ cls: "hg-nh-hint", text: th($ => $.create.routineMembership, { name: h.routine }) });
-        else row.addEventListener("click", () => { S.members = on ? S.members.filter((x) => x !== h.name) : [...S.members, h.name]; draw(); });
-      }
-      ms.createDiv({ cls: "hg-nh-note", text: th($ => $.create.routineRules) });
-    };
-
+    detail.setText(kinds[0][2]);
+    nameIn.oninput = () => { S.name = nameIn.value.trim(); sum(); };
+    for (const el of [unit, frequency, period, routine]) el.onchange = refresh;
+    for (const el of [custom, start, duration, newName]) el.oninput = refresh;
+    refresh();
+    nameIn.focus();
     ok.addEventListener("click", () => {
       if (!S.name) { new Notice(th($ => $.create.nameRequired)); nameIn.focus(); return; }
       if (S.kind === "measure" && !unitName()) { new Notice(th($ => $.create.unitRequired)); return; }
-      this.close();
-      void this.onSubmit({
+      if (S.kind !== "routine") {
+        if (!start.validity.valid || (S.newRoutine && !S.routine) || (S.kind !== "measure" && S.customPeriod && !duration.validity.valid)) extra.open = true;
+        if (S.newRoutine && !S.routine) { newName.focus(); new Notice(th($ => $.create.nameRequired)); return; }
+        for (const input of body.querySelectorAll("input")) if (input.offsetWidth && !input.reportValidity()) return;
+      }
+      ok.disabled = true;
+      void Promise.resolve(this.onSubmit({
         routine: S.kind === "routine" ? "" : S.routine, newRoutine: S.kind !== "routine" && S.newRoutine && !!S.routine, members: S.kind === "routine" ? S.members : [],
         name: S.name, kind: S.kind,
         unit: S.kind === "measure" ? unitName() : "",
         goal: S.kind === "measure" ? goalValue() : 0,
         start: S.start,
         freq: S.mode === "count" ? S.freq : 0, days: S.mode === "days" && S.days.length > 0 && S.days.length < 7 ? S.days : [], period: S.kind === "measure" || S.kind === "routine" ? 0 : (S.period > 0 ? S.period : 0),
-      });
+      })).then(success => { if (success) this.close(); }).finally(() => { ok.disabled = false; });
     });
-    draw();
   }
   onClose() { this.contentEl.empty(); }
 }

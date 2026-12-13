@@ -152,10 +152,11 @@ export async function verifyOverviewRange({ ev, wait, dom, byText, showTab, choo
   await edit("through", "2024-02-02");
   assert.ok(await focusIs(field("through")));
   assert.deepEqual(await draft(), ["2024-02-01", "2024-02-02"]);
-  await chooseCurrency(ev, wait, "USD");
-  assert.deepEqual(await draft(), ["2024-02-01", "2024-02-02"]);
+  // Obsidian traps focus inside a modal. Park the draft before using the dashboard.
   await showTab(ev, wait, "history");
   await showTab(ev, wait, "home");
+  await chooseCurrency(ev, wait, "USD");
+  assert.deepEqual(await ev("financeQaFields.map(input => input.value)"), ["2024-02-01", "2024-02-02"]);
   await open();
   assert.deepEqual(await draft(), ["2024-02-01", "2024-02-02"]);
   await apply();

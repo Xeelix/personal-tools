@@ -1,11 +1,12 @@
 /* Operation input */
 .modal.finance-operation-modal {
-  width: min(680px, 100%);
+  width: min(518px, 100%);
   container: finance-modal / inline-size;
 }
 
 .finance-operation-modal .modal-content {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   overflow: hidden;
   min-height: 0;
@@ -30,19 +31,22 @@
 }
 
 .modal.finance-operation-modal.is-finance-batch {
-  width: min(940px, 100%);
+  width: min(920px, 100%);
+  height: min(640px, 94dvh);
   max-width: 100%;
 }
 
 .finance-input-body.has-batch {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   overflow: hidden;
 }
 
 .finance-input-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  flex: 1;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
   gap: var(--size-4-4);
   min-height: 0;
 }
@@ -93,7 +97,6 @@
   font-size: var(--font-ui-small);
 }
 
-.finance-input-fields .finance-input-link,
 .finance-input-unit-hint button {
   background: transparent;
   box-shadow: none;
@@ -109,8 +112,8 @@
   text-align: start;
   display: grid;
   align-items: start;
-  grid-template-columns: minmax(0, 1fr) fit-content(48%);
-  grid-template-areas: "heading amount" "sent rate";
+  grid-template-columns: auto minmax(0, 1fr) fit-content(46%);
+  grid-template-areas: "icon heading amount" "icon sent rate";
   gap: var(--size-2-1) var(--size-4-2);
   width: 100%;
   height: auto;
@@ -141,8 +144,8 @@
 }
 
 .finance-input-row .finance-input-row-button[aria-current="true"] {
-  background: var(--background-secondary);
-  box-shadow: inset 2px 0 var(--interactive-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 48%, transparent);
 }
 
 .finance-input-row-title {
@@ -184,7 +187,8 @@
 
   .finance-input-body.has-batch:not(.is-editing) :is(.finance-input-editor, .finance-input-back),
   .finance-input-body.has-batch.is-editing .finance-input-overview,
-  .finance-input-body.has-batch.is-editing + .finance-input-footer {
+  .finance-input-progress,
+  .finance-input-editor-title {
     display: none;
   }
 
@@ -240,7 +244,7 @@
 }
 
 .finance-input-money.has-currency-select {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(5em, 30%);
 }
 
 .finance-input-extra {
@@ -251,6 +255,8 @@
 }
 
 .finance-input-extra input[type="date"] {
+  justify-self: end;
+  max-width: 100%;
   width: auto;
   min-width: min(8em, 100%);
   min-height: 34px;
@@ -265,9 +271,6 @@
   font-size: var(--font-ui-small);
 }
 
-.finance-input-unit-hint button {
-  color: var(--text-accent);
-}
 
 .finance-input-field {
   display: flex;
@@ -305,14 +308,14 @@
 }
 
 .finance-input-field .finance-input-number {
-  font-size: var(--font-ui-large);
+  font-size: 1.9rem;
   font-weight: var(--font-semibold);
   font-variant-numeric: tabular-nums;
-  min-height: 46px;
+  text-align: center;
 }
 
 .finance-input-money .finance-input-field :is(input, select) {
-  min-height: 46px;
+  min-height: 52px;
 }
 
 .finance-input-number-unit {
@@ -341,6 +344,7 @@
 .finance-operation-modal .finance-input-field .finance-input-number-unit input {
   background: transparent;
   border: 0;
+  min-height: 50px;
 }
 
 .finance-input-unit {
@@ -364,8 +368,7 @@
   padding: var(--size-4-2) var(--size-4-3);
 }
 
-.finance-input-extra > .finance-input-field > .finance-input-error,
-.finance-input-comment {
+.finance-input-extra > .finance-input-field > .finance-input-error {
   flex-basis: 100%;
 }
 
@@ -392,7 +395,49 @@
   min-height: var(--finance-directory-control);
 }
 
-.finance-input-fields .finance-input-link:hover,
+.finance-operation-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-1);
+  background: var(--background-secondary);
+  padding: var(--size-2-1);
+  border-radius: var(--radius-m);
+}
+
+.finance-operation-types button,
+.finance-operation-types .finance-input-field select {
+  flex: auto;
+  padding-inline: var(--size-4-1);
+  font-size: var(--font-ui-small);
+  min-height: 36px;
+  color: var(--text-muted);
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.finance-operation-types .finance-input-field select {
+  padding-inline-end: var(--size-4-6);
+  width: 5.5em;
+}
+
+.finance-operation-types.has-other select.dropdown {
+  width: auto;
+  max-width: 100%;
+}
+
+.finance-operation-types button[aria-pressed="true"],
+.finance-operation-types.has-other select.dropdown {
+  background-color: var(--background-primary);
+  box-shadow: var(--input-shadow);
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.finance-operation-types button:hover {
+  background-color: var(--background-modifier-hover);
+}
+
 .finance-input-unit-hint button:hover {
   color: var(--text-normal);
   text-decoration: underline;
@@ -435,6 +480,8 @@
 
 @container (max-width: 350px) {
   .finance-input-footer > button {
+    font-size: var(--font-ui-small);
+    padding-inline: var(--size-4-1);
     flex: 1 1 auto;
     min-height: 44px;
   }
@@ -448,7 +495,7 @@
   }
 
   .finance-input-field .finance-input-number {
-    font-size: max(18px, var(--font-ui-large));
+    font-size: 1.55rem;
   }
 }
 
@@ -459,4 +506,57 @@
   background: var(--background-secondary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.finance-row-icon {
+  grid-area: icon;
+  align-self: center;
+}
+
+.finance-draft-totals:not(:empty) {
+  padding: var(--size-4-2);
+  border-block-end: 1px solid var(--background-modifier-border);
+  margin-block-end: var(--size-4-2);
+}
+
+.finance-draft-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.finance-note-field > span:first-child,
+.finance-operation-types .finance-input-field > span:first-child,
+.finance-input-fields > .finance-input-money > .finance-input-field:first-child > span:first-child {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.finance-input-fields > .finance-account-field,
+.finance-input-extra > .finance-input-field {
+  display: grid;
+  grid-template-columns: minmax(0, 32%) minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  font-size: var(--font-ui-small);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+
+.finance-input-fields .finance-input-field-error {
+  grid-column: 1 / -1;
+}
+
+.finance-input-fields > .finance-input-money {
+  padding-block: var(--size-4-2);
+}
+
+.finance-input-footer > button:not(.mod-cta) {
+  box-shadow: none;
+  background: transparent;
 }

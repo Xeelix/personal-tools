@@ -12,6 +12,8 @@ Open **PT → Finance**. In an empty vault, create a book and add a card account
 
 A refund reduces spending. Moving funds between your accounts is a transfer, not an expense. For a currency exchange, enter both actual amounts. Save appends the entry or batch to the journal.
 
+Choose **Add another** to keep entering transactions. On desktop, select a row beside the form to edit it. Totals group ready entries by type and currency. You can undo the last removal. On narrow screens, review the list before saving the batch.
+
 ## Read the overview
 
 Net worth and reconciliation status are current. Income, spending and the three most recent transactions follow the selected period. A calendar week starts on Monday; the last seven days include today. Select the date range to open a dialog with shortcuts, a month selector and two inclusive dates. On a narrow screen the section title opens navigation.

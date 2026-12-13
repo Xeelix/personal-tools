@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { verifyEditorRouting, verifyEditorWrites, verifyMarkdown } from "./markdown.mjs";
 import { verifyOverviewRange } from "./overview-range.mjs";
 import { verifyManualBook } from "./manual-book.mjs";
-import { verifyEditorSearch, verifyOperations } from "./operation-ui.mjs";
+import { verifyEditorSearch, verifyForms, verifyOperations } from "./operation-ui.mjs";
 import { verifyModules } from "./modules.mjs";
 
 const editorRoutingOnly = process.argv.includes("--editor-routing");
@@ -1190,6 +1190,7 @@ async function verify(call) {
   }
   await ev(open);
   await wait("document.querySelector('.finance-home-total')?.textContent && document.querySelector('.finance-home-range')");
+  if (process.argv.includes("--forms")) return verifyForms(ev, wait, pressKey, resize);
   if (process.argv.includes("--flow")) {
     const click = selector => ev(dom(selector) + ".click()");
     const capital = () => ev(dom(".finance-home-capital") + ".textContent");

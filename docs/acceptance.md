@@ -45,6 +45,7 @@ On macOS, use Obsidian in `/Applications` and a disposable vault. Run the releva
 
 ```sh
 npm run test:obsidian -- --setup
+npm run test:obsidian -- --forms
 npm run test:obsidian -- --modules
 npm run test:obsidian -- --modules --locale=en
 ```

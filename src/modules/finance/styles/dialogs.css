@@ -18,8 +18,7 @@
   overscroll-behavior: contain;
 }
 
-.modal.finance-form-modal,
-.modal.finance-operation-modal.is-finance-expense {
+.modal.finance-form-modal {
   width: min(398px, 96vw);
 }
 
