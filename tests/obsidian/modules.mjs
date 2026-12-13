@@ -82,6 +82,15 @@ export async function verifyModules(ev, wait, today, locale, movePointer) {
   const visibleWidgets = `[...document.querySelectorAll('.finance-widget-body')].filter(el => el.getClientRects().length)`;
   await wait(`${visibleWidgets}.length === 6 && ${visibleWidgets}.every(el => el.querySelector(':scope > :not([role=status])'))`);
   assert.equal(await ev(`${visibleWidgets}.some(el => el.querySelector('[role=alert]'))`), false);
+  assert.equal(await ev(`(() => {
+    const widgets = ${visibleWidgets}.map(el => el.closest('.finance-widget'));
+    return widgets.every(w => w.querySelector('button.finance-widget-open svg') && w.querySelector('time')) &&
+      widgets.map(w => w.querySelectorAll('details:not([open])').length).join() === '2,0,0,0,0,1';
+  })()`), true, 'Six dated widget links, collapsed totals and recent history');
+  await ev(`${visibleWidgets}[0].querySelector('summary').click()`);
+  await wait(`${visibleWidgets}[0].querySelector('details[open] .finance-widget-value')?.offsetWidth > 0`);
+  await ev(`${visibleWidgets}[5].closest('.finance-widget').querySelector('.finance-widget-open').click()`);
+  await wait(`${activeFile}?.path === 'personal-tools/Finance.md'`);
   await ev(`app.vault.append(app.vault.getAbstractFileByPath('${home}'), 'custom')`);
   await openHome();
   await wait(`${buttons}.length === 2`);

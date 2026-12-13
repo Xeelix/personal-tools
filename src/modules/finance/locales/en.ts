@@ -1,6 +1,6 @@
 export default {
   widget: {
-    accountsToday: "Accounts as of {{date}}",
+    periodTotal: "Period total",
     cashFlow: "Cash flow",
     conflictNote: "Conflicting prices: {{prices}}",
     duplicateOption: "Option {{key}} appears more than once.",

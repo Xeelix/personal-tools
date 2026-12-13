@@ -8,7 +8,7 @@ import { historyAmount, historyKinds } from "../domain/history";
 import type { AccountCatalog, CapitalEstimate } from "../domain/ledger";
 import type { Finance } from "../finance";
 import type { LoadedBook } from "../finance";
-import { formatEstimate } from "../domain/market-prices";
+import { flowText, formatEstimate } from "../domain/market-prices";
 import { monthReportRange, periodStart, type ReportPeriod } from "../domain/report-period";
 import { renderOverviewRange, type OverviewSelection } from "./overview-range";
 
@@ -37,16 +37,6 @@ function renderAmount(parent: HTMLElement, text: string, currency: string) {
   const value = parent.createDiv({ cls: "finance-home-total" });
   value.createSpan({ text });
   value.createSpan({ cls: "finance-unit", text: currency });
-}
-
-function usesRates(total: CapitalEstimate) {
-  return Boolean(total.monthlyRates?.length || total.usedDailyRates);
-}
-
-function flowText(total: CapitalEstimate, currency: string) {
-  if (total.value === undefined) return "—";
-  const partial = total.missing.length || total.conflicts.length;
-  return (partial || usesRates(total) ? "≈ " : "") + formatEstimate(total.value, currency);
 }
 
 function estimate(

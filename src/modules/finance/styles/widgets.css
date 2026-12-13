@@ -1,73 +1,169 @@
 .finance-widget {
-  --finance-widget-gap: 0.7rem;
+  --widget-space: var(--size-4-4);
+  --badge-size: 32px;
 
-  display: grid;
-  gap: var(--finance-widget-gap);
+  container: finance-widget / inline-size;
   min-width: 0;
-  padding: 0.75rem;
+  padding: var(--size-4-3) var(--size-4-5) var(--size-4-4);
   border: var(--border-width) solid var(--background-modifier-border);
-  border-radius: var(--radius-m);
+  border-radius: var(--size-4-4);
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
 }
 
 .finance-widget.is-compact {
-  --finance-widget-gap: 0.35rem;
+  --widget-space: var(--size-4-3);
 
-  padding: 0.55rem 0.65rem;
+  padding: var(--size-4-2) var(--size-4-4) var(--size-4-3);
   font-size: var(--font-ui-small);
 }
 
-.finance-widget h3,
-.finance-widget h4 {
-  margin: 0;
+.finance-widget-head,
+.finance-widget-net,
+.finance-widget summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--size-4-2);
 }
 
-.finance-widget h4:not(:first-child) {
-  margin-top: var(--finance-widget-gap);
+.finance-widget-head,
+.finance-widget-net {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.finance-widget-head {
+  margin-block-end: var(--size-4-2);
+}
+
+.finance-widget button.finance-widget-open {
+  display: inline-flex;
+  gap: var(--size-4-2);
+  padding: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--pt-touch-size);
+  white-space: normal;
+  text-align: start;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.finance-widget :is(.finance-widget-open, summary):hover {
+  color: var(--text-accent);
+}
+
+.finance-widget :is(button, summary):focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.finance-widget :is(summary, .finance-widget-open, .finance-widget-label) svg {
+  display: block;
+  width: 16px;
+  height: 16px;
 }
 
 .finance-widget-body {
   display: grid;
-  gap: var(--finance-widget-gap);
-  min-width: 0;
-  justify-items: stretch;
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.finance-widget-note {
+.finance-widget-body > button {
+  justify-self: start;
+  min-height: var(--pt-touch-size);
+}
+
+.finance-widget-head time,
+.finance-widget-note,
+.finance-widget-label,
+.finance-widget-unit,
+.finance-widget summary {
   color: var(--text-muted);
   font-size: var(--font-ui-small);
+  font-weight: var(--font-normal);
 }
 
 .finance-widget-note[role="alert"] {
   color: var(--text-error);
 }
 
-.finance-widget-metrics {
-  display: grid;
-  gap: var(--finance-widget-gap) 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
-}
-
+.finance-widget-label,
 .finance-widget-value {
   display: flex;
+  align-items: center;
+  gap: 0 var(--size-4-1);
+}
+
+.finance-widget-label .is-in { color: var(--color-green); }
+.finance-widget-label .is-out { color: var(--color-orange); }
+
+.finance-widget-value {
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 0.3em;
   font-weight: var(--font-semibold);
-  font-variant-numeric: tabular-nums;
 }
 
-.finance-widget-unit {
-  color: var(--text-muted);
-  font-size: 0.85em;
+.finance-widget-hero .finance-widget-value {
+  font-size: clamp(1.35rem, 6.8cqi, 1.875rem);
+  letter-spacing: -0.025em;
 }
 
-.finance-widget .finance-amount-positive {
-  color: var(--text-success);
+.finance-widget-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--widget-space);
 }
 
-.finance-widget .finance-amount-negative {
-  color: var(--text-error);
+.finance-widget-metrics .finance-widget-value {
+  font-size: clamp(1rem, 4.6cqi, 1.44rem);
+  letter-spacing: -0.02em;
+}
+
+.finance-widget-metrics > div + div {
+  border-inline-start: var(--border-width) solid var(--background-modifier-border);
+  padding-inline-start: var(--widget-space);
+}
+
+.finance-widget-hero + .finance-widget-metrics,
+.finance-widget details,
+.finance-widget-list > li {
+  border-top: var(--border-width) solid var(--background-modifier-border);
+}
+
+.finance-widget-hero + .finance-widget-metrics {
+  padding-top: var(--widget-space);
+}
+
+.finance-widget details {
+  margin: 0;
+  padding: 0;
+}
+
+.finance-widget-hero + .finance-widget-metrics,
+.finance-widget-body > :not(details) + details {
+  margin-top: var(--widget-space);
+}
+
+.finance-widget summary {
+  cursor: pointer;
+  list-style: none;
+  min-height: var(--pt-touch-size);
+}
+
+.finance-widget details[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.finance-widget-net {
+  padding-block-end: var(--size-4-2);
 }
 
 .finance-widget ul.finance-widget-list {
@@ -78,34 +174,38 @@
 
 .finance-widget-list > li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
-  align-items: baseline;
-  gap: 0.75rem;
-  padding: var(--finance-widget-gap) 0;
-  border-top: var(--border-width) solid var(--background-modifier-border);
+  grid-template-columns: auto minmax(0, 1fr) fit-content(52%);
+  align-items: center;
+  gap: var(--size-4-2);
+  padding-block: var(--size-4-2);
 }
 
 .finance-widget-balances {
   text-align: end;
-  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-medium);
 }
 
-.finance-widget-footer {
-  display: grid;
-  justify-items: start;
+@container finance-widget (width <= 400px) {
+  .finance-widget-metrics {
+    --widget-space: var(--size-4-2);
+  }
+
+  .finance-widget-metrics .finance-widget-unit {
+    flex-basis: 100%;
+  }
+
+  .finance-widget-list {
+    --badge-size: 28px;
+  }
 }
 
-.finance-widget-body > button {
-  justify-self: start;
-}
+@container finance-widget (width < 255px) {
+  .finance-widget-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
-.finance-widget button {
-  max-width: 100%;
-  white-space: normal;
-  height: auto;
-  min-height: var(--input-height);
-}
-
-.is-mobile .finance-widget button {
-  min-height: max(var(--pt-touch-size), var(--input-height));
+  .finance-widget-metrics > div + div {
+    padding-inline-start: 0;
+    border: none;
+  }
 }

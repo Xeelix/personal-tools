@@ -53,6 +53,8 @@ Use each key once, one per line.
 - `limit`: `1` to `100`, default `5`. Limits account and transaction lists, not totals.
 - `compact`: `true` by default. Set `false` for more space.
 
+Select a widget title to open Finance. Expand the period total in Cash flow or Overview. Overview also has a collapsible list of recent transactions.
+
 ## Habits
 
 An empty block shows the calendar. Checking a habit updates its actual record.

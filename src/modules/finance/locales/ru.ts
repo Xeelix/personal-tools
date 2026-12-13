@@ -1,6 +1,6 @@
 export default {
   widget: {
-    accountsToday: "Счета на {{date}}",
+    periodTotal: "Итого за период",
     cashFlow: "Денежный поток",
     conflictNote: "Котировки не совпадают: {{prices}}",
     duplicateOption: "Параметр {{key}} указан несколько раз.",

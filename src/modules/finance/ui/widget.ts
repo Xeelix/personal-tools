@@ -1,10 +1,12 @@
-import { MarkdownRenderChild } from "obsidian";
+import { operationBadge, renderBadge } from "./appearance";
+import { appearanceOf } from "../domain/appearance";
+import { MarkdownRenderChild, setIcon, setTooltip } from "obsidian";
 import { availableOn, directoryRoots } from "../domain/book";
 import { netCashFlow, type BookSnapshot, type CapitalEstimate, type PeriodCashFlow } from "../domain/book-snapshot";
 import type { Finance, FinanceSurface, LoadedBook } from "../finance";
 import { historyAmount, historyKinds } from "../domain/history";
 import { collator, dateFormat, tf } from "../locale";
-import { formatCashFlowValue, formatEstimate, formatUnits } from "../domain/market-prices";
+import { flowText, formatCashFlowValue, formatEstimate, formatUnits, usesRates } from "../domain/market-prices";
 import { localDate, type DateRange } from "../domain/report-period";
 import { parseFinanceWidget, widgetRange, type WidgetOptions } from "../domain/widget-options";
 
@@ -30,16 +32,12 @@ function title(view: WidgetOptions["view"]) {
   }
 }
 
-function approximate(total: CapitalEstimate) {
-  return Boolean(total.usedDailyRates || total.monthlyRates?.length);
-}
-
 function incomplete(total: CapitalEstimate) {
   return Boolean(total.missing.length || total.conflicts.length);
 }
 
-function amount(parent: HTMLElement, text: string, currency: string, tone?: string) {
-  const value = parent.createDiv({ cls: tone ? `finance-widget-value ${tone}` : "finance-widget-value" });
+function amount(parent: HTMLElement, text: string, currency: string) {
+  const value = parent.createDiv({ cls: "finance-widget-value" });
   value.createSpan({ text });
   value.createSpan({ cls: "finance-widget-unit", text: currency });
 }
@@ -51,31 +49,36 @@ function rateNotes(parent: HTMLElement, total: CapitalEstimate, currency: string
   if (total.conflicts.length) message(parent, tf($ => $.widget.conflictNote, { prices: total.conflicts.join(", ") }));
 }
 
-function renderCapital(parent: HTMLElement, total: CapitalEstimate, currency: string, today: string, heading: boolean) {
-  if (heading) parent.createEl("h4", { text: tf($ => $.dashboard.netWorthToday) });
-  amount(parent, total.value === undefined ? "—" : "≈ " + formatEstimate(total.value, currency), currency);
-  message(parent, tf($ => $.dashboard.valuationDate, { date: dateLabel.format(new Date(today)) }));
-  rateNotes(parent, total, currency);
+function renderCapital(parent: HTMLElement, total: CapitalEstimate, currency: string, heading: boolean) {
+  const hero = parent.createDiv({ cls: "finance-widget-hero" });
+  if (heading) message(hero, tf($ => $.dashboard.netWorthToday));
+  amount(hero, total.value === undefined ? "—" : "≈ " + formatEstimate(total.value, currency), currency);
+  rateNotes(hero, total, currency);
 }
 
 function renderFlow(parent: HTMLElement, flow: PeriodCashFlow, currency: string, expensesOnly: boolean) {
-  const grid = parent.createDiv({ cls: "finance-widget-metrics" });
+  const grid = parent.createDiv({ cls: expensesOnly ? "finance-widget-hero" : "finance-widget-metrics" });
   const add = (label: string, total: CapitalEstimate, direction: "in" | "out") => {
     const metric = grid.createDiv();
-    if (!expensesOnly) metric.createDiv({ text: label });
-    const { text, tone } = formatCashFlowValue(total.value, currency, direction, approximate(total) || incomplete(total));
-    amount(metric, text, currency, tone);
+    if (!expensesOnly) {
+      const caption = metric.createDiv({ cls: "finance-widget-label" });
+      setIcon(caption.createSpan({ cls: `is-${direction}`, attr: { "aria-hidden": "true" } }), direction === "in" ? "arrow-down-left" : "arrow-up-right");
+      caption.createSpan({ text: label });
+    }
+    amount(metric, flowText(total, currency), currency);
     rateNotes(metric, total, currency);
   };
   if (!expensesOnly) add(tf($ => $.labels.income), flow.income, "in");
   add(tf($ => $.labels.expenses), flow.expenses, "out");
-  if (expensesOnly) return;
-  const net = grid.createDiv();
-  net.createDiv({ text: tf($ => $.widget.netFlow) });
+}
+
+function renderNet(parent: HTMLElement, flow: PeriodCashFlow, currency: string) {
+  const net = parent.createDiv({ cls: "finance-widget-net" });
+  message(net, tf($ => $.widget.netFlow));
   const value = netCashFlow(flow);
-  const { text, tone } = formatCashFlowValue(value, currency, "in", approximate(flow.income) || approximate(flow.expenses));
-  amount(net, text, currency, tone);
-  if (value === undefined) message(net, tf($ => $.widget.netUnavailable));
+  const { text } = formatCashFlowValue(value, currency, "in", usesRates(flow.income) || usesRates(flow.expenses));
+  amount(net, text, currency);
+  if (value === undefined) message(parent, tf($ => $.widget.netUnavailable));
 }
 
 function renderHistory(parent: HTMLElement, book: BookSnapshot, range: DateRange, limit: number) {
@@ -85,8 +88,10 @@ function renderHistory(parent: HTMLElement, book: BookSnapshot, range: DateRange
     return;
   }
   const list = parent.createEl("ul", { cls: "finance-widget-list" });
+  const accounts = new Map(book.catalog().accounts.map(item => [item.account, item]));
   for (const { narration, payee, summary, postings, date } of entries) {
     const row = list.createEl("li");
+    operationBadge(row, summary, accounts);
     const main = row.createDiv();
     const kind = tf($ => $.kinds[summary.kind]);
     const name = narration === "Операция" ? tf($ => $.history.transaction) :
@@ -107,7 +112,9 @@ function renderHistory(parent: HTMLElement, book: BookSnapshot, range: DateRange
 }
 
 function renderAccounts(parent: HTMLElement, book: BookSnapshot, today: string, limit: number) {
-  const accounts = book.catalog().accounts
+  const catalog = book.catalog().accounts;
+  const appearances = new Map(catalog.map(item => [item.account, item]));
+  const accounts = catalog
     .filter(item => directoryRoots.accounts.includes(item.account.split(":")[0]) && availableOn(item, today))
     .sort((a, b) => accountOrder.compare(a.label, b.label) || accountOrder.compare(a.account, b.account));
   if (!accounts.length) {
@@ -118,6 +125,7 @@ function renderAccounts(parent: HTMLElement, book: BookSnapshot, today: string, 
   const list = parent.createEl("ul", { cls: "finance-widget-list" });
   for (const { account, label } of accounts.slice(0, limit)) {
     const row = list.createEl("li");
+    renderBadge(row, appearanceOf(account, appearances));
     row.createDiv({ text: label, attr: { title: account } });
     const values = row.createDiv({ cls: "finance-widget-balances" });
     const amounts = balances.get(account);
@@ -135,6 +143,20 @@ export class FinanceWidget extends MarkdownRenderChild implements FinanceSurface
   private loaded?: LoadedBook;
   private today = "";
   private sequence = 0;
+  private readonly expanded = new Set<string>();
+
+  private disclosure(parent: HTMLElement, key: string, label: string) {
+    const section = parent.createEl("details");
+    const summary = section.createEl("summary", { text: label });
+    setIcon(summary.createSpan({ attr: { "aria-hidden": "true" } }), "chevron-down");
+    section.open = this.expanded.has(key);
+    section.ontoggle = () => {
+      if (!section.isConnected) return;
+      if (section.open) this.expanded.add(key);
+      else this.expanded.delete(key);
+    };
+    return section;
+  }
 
   constructor(containerEl: HTMLElement, private readonly finance: Finance, private readonly source: string) {
     super(containerEl);
@@ -154,11 +176,15 @@ export class FinanceWidget extends MarkdownRenderChild implements FinanceSurface
       cls: options.compact ? "finance-widget is-compact" : "finance-widget",
       attr: { "aria-label": `${tf($ => $.dashboard.title)}: ${title(options.view)}` },
     });
-    root.createEl("h3", { text: title(options.view) });
+    const head = root.createDiv({ cls: "finance-widget-head" });
+    const label = title(options.view);
+    const action = tf($ => $.widget.openDashboard);
+    const open = head.createEl("button", { cls: "finance-widget-open", text: label, attr: { type: "button", "aria-label": `${label}: ${action}` } });
+    setIcon(open.createSpan({ attr: { "aria-hidden": "true" } }), "arrow-up-right");
+    setTooltip(open, action);
+    head.createEl("time");
     this.body = root.createDiv({ cls: "finance-widget-body" });
-    const footer = root.createDiv({ cls: "finance-widget-footer" });
-    const open = footer.createEl("button", { type: "button", text: tf($ => $.widget.openDashboard) });
-    const notice = footer.createDiv();
+    const notice = root.createDiv();
     open.onclick = async () => {
       open.disabled = true;
       notice.empty();
@@ -220,26 +246,28 @@ export class FinanceWidget extends MarkdownRenderChild implements FinanceSurface
     const { view, period, limit } = options;
     body.empty();
     try {
+      const range = view === "net-worth" || view === "accounts" ? undefined : widgetRange(period, today);
+      const time = this.root?.querySelector("time");
+      if (time) time.setText(range ? dateLabel.formatRange(new Date(range.from), new Date(range.through)) : dateLabel.format(new Date(today)));
       if (book.errors.length) message(body, tf($ => $.widget.incompleteBook), "status");
       if (view === "accounts") {
-        message(body, tf($ => $.widget.accountsToday, { date: dateLabel.format(new Date(today)) }));
         renderAccounts(body, book, today, limit);
         return;
       }
-      const range = view === "net-worth" ? undefined : widgetRange(period, today);
       const currency = view === "history" ? undefined : this.finance.displayCurrency;
       if (currency !== undefined && (view === "overview" || view === "net-worth")) {
-        renderCapital(body, book.capital(today, currency, this.finance.rates.cachedRates()), currency, today, view === "overview");
+        renderCapital(body, book.capital(today, currency, this.finance.rates.cachedRates()), currency, view === "overview");
       }
       if (!range) return;
-      if (view === "overview") body.createEl("h4", { text: tf($ => $.widget.cashFlow) });
-      message(body, dateLabel.formatRange(new Date(range.from), new Date(range.through)));
       if (currency !== undefined) {
         const flow = book.periodCashFlow(range.from, range.through, currency, this.finance.rates.cachedRates());
         renderFlow(body, flow, currency, view === "expenses");
+        if (view !== "expenses") renderNet(this.disclosure(body, "net", tf($ => $.widget.periodTotal)), flow, currency);
       }
-      if (view === "overview") body.createEl("h4", { text: tf($ => $.dashboard.recentTransactions) });
-      if (view === "overview" || view === "history") renderHistory(body, book, range, limit);
+      if (view === "overview" || view === "history") {
+        const list = view === "overview" ? this.disclosure(body, "recent", tf($ => $.dashboard.recentTransactions)) : body;
+        renderHistory(list, book, range, limit);
+      }
     } catch (error) {
       body.empty();
       message(body, tf($ => $.dashboard.loadSectionFailed, { detail: detail(error) }), "alert");

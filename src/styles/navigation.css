@@ -25,19 +25,20 @@
   align-items: center;
   justify-content: flex-start;
   gap: var(--size-4-2);
-  min-height: 64px;
+  min-height: 60px;
   height: auto;
-  padding: var(--size-4-3);
+  padding: var(--size-4-2) var(--size-4-3);
   white-space: normal;
-  font-size: var(--font-text-size);
+  font-size: var(--font-ui-medium);
   font-weight: var(--font-semibold);
-  background: var(--background-secondary);
+  background: transparent;
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m);
+  border-radius: var(--size-4-4);
   box-shadow: none;
 }
 
 .pt-navigation button:hover {
+  background: color-mix(in srgb, var(--interactive-accent) 8%, transparent);
   border-color: var(--interactive-accent);
 }
 
@@ -47,6 +48,13 @@
 }
 
 .pt-navigation button span:first-child {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
   color: var(--text-accent);
 }
 

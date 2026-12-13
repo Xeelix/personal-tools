@@ -1,3 +1,4 @@
+import type { CapitalEstimate } from "./ledger";
 import { decimalSeparator, numberFormat } from "../locale";
 import { decimalRatio, fxUnits, isRate, type DatedExchangeRate, type Ratio, type Rates } from "./rates";
 
@@ -157,4 +158,14 @@ export function formatCashFlowValue(value: string | undefined, currency: string,
   const magnitude = formatEstimate(value.replace(/^-/, ""), currency);
   const sign = nonzero ? (negative ? "−" : "+") : "";
   return { tone, text: (approximate ? "≈ " : "") + sign + magnitude };
+}
+
+export function usesRates(total: CapitalEstimate) {
+  return Boolean(total.monthlyRates?.length || total.usedDailyRates);
+}
+
+export function flowText(total: CapitalEstimate, currency: string) {
+  if (total.value === undefined) return "—";
+  const partial = total.missing.length || total.conflicts.length;
+  return (partial || usesRates(total) ? "≈ " : "") + formatEstimate(total.value, currency);
 }
