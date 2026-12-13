@@ -94,7 +94,7 @@ export class Habits {
     }
   }
 
-  private showModal(modal: Modal) {
+  showModal(modal: Modal) {
     if (!this.active) return;
     const close = modal.onClose.bind(modal);
     modal.onClose = () => { this.modals.delete(modal); close(); };

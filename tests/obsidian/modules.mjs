@@ -201,9 +201,16 @@ export async function verifyModules(ev, wait, today, locale, movePointer) {
     await wait(`(${quick})?.matches(':not([aria-busy])') && (${quick}).getAttribute('aria-pressed') === '${pressed}'`);
     assert.equal((await ev(readDemo)).includes(`- [x] ${today}`), pressed);
   }
-  const annual = `[...document.querySelectorAll('.workspace-leaf.mod-active .hg-scroll.is-year .hg-cell.is-today.is-clickable')].find(el => el.offsetWidth)`;
+  const opener = `(${main})?.querySelector('.hg-compact .hg-head-open')`;
+  const top = await ev(`(${opener}).getBoundingClientRect().top`);
   for (const detail of [false, true]) {
-    if (detail) await ev(`(${main}).querySelector('.hg-compact .hg-head-open').click()`);
+    const scope = detail ? '.hg-detail-modal' : '.workspace-leaf.mod-active';
+    const annual = `[...document.querySelectorAll('${scope} .hg-scroll.is-year .hg-cell.is-today.is-clickable')].find(el => el.offsetWidth)`;
+    if (detail) {
+      await ev(`(${opener}).click()`);
+      await wait(`document.querySelector('.hg-detail-modal .hg-cal')`);
+      assert.equal(await ev(`(${opener}).getBoundingClientRect().top`), top);
+    }
     await wait(annual);
     const tracker = `(${annual}).closest('.hg-scroll')`;
     assert.equal(await ev(`(() => {
@@ -256,8 +263,13 @@ export async function verifyModules(ev, wait, today, locale, movePointer) {
     assert.equal((await ev(readDemo)).includes(`- [x] ${today}`), detail);
     assert.equal(await ev(`document.activeElement === ${annual}`), true, 'Keep keyboard focus on the checked day');
   }
-  await ev(`document.querySelector('.workspace-leaf.mod-active .hg-backbtn').click()`);
-  await wait(main);
+  await ev(`document.querySelector('.hg-detail-modal .modal-header-button, .hg-detail-modal .modal-close-button').click()`);
+  await wait(`!document.querySelector('.hg-detail-modal') && document.activeElement === ${opener}`);
+  assert.equal(await ev(`(${opener}).getBoundingClientRect().top`), top);
+  assert.equal(await ev(`(() => {
+    const card = (${opener}).closest('.hg-summary');
+    return card.querySelector('.hg-metrics').getBoundingClientRect().top - card.querySelector('.hg-annual').getBoundingClientRect().bottom >= 12;
+  })()`), true, 'Keep space above progress badges');
   const tab = `app.setting.openTabById('personal-tools')`;
   const panel = `app.setting.pluginTabs.find(tab => tab.id === 'personal-tools')?.containerEl`;
   const status = `${panel}?.querySelector('.personal-tools-module-status')`;

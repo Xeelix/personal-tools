@@ -10,7 +10,7 @@ Create a check-off habit named Walk in **PT → Habits**. Tap a cell to record a
 
 ## Year at a glance
 
-Use **+ New habit** at the top or **+** on a phone. Open **⋯** for the archive and period totals. Each year fits in a single grid. Use the check button for today or open a card for the monthly calendar. Select a month name in the detailed chart to change the calendar below. Desktop users can also edit days directly in the year grid.
+Use **+ New habit** at the top or **+** on a phone. Open **⋯** for the archive and period totals. Each year fits in a single grid. Use the check button for today or open a card to see the monthly calendar in a dialog. Close it to return to the same place in the list. Select a month name in the detailed chart to change the calendar below. Desktop users can also edit days directly in the year grid.
 
 ## Choose a format
 

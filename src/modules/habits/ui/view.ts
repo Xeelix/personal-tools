@@ -1,4 +1,4 @@
-import { MarkdownRenderChild, setIcon } from "obsidian";
+import { MarkdownRenderChild, Modal, setIcon } from "obsidian";
 import { CalendarRefresh } from "./calendar-refresh";
 import type { Habits } from "../habits";
 import type { BlockOptions, CardOpts, CompactOpts, DateStr, Habit, RoutineInfo, RoutineOpts, TodayOpts } from "../domain/types";
@@ -17,7 +17,7 @@ import { renderTodayBar } from "./render/today";
 import { renderRoutineCard, routineGridBody } from "./render/routine";
 import { buildUnits, routineStats } from "../domain/routines";
 
-type ViewName = "main" | "detail" | "archive" | "archdetail" | "routine";
+type ViewName = "main" | "archive" | "routine";
 
 export class HabitView extends MarkdownRenderChild {
   plugin: Habits;
@@ -31,7 +31,7 @@ export class HabitView extends MarkdownRenderChild {
   openKey: string | null = null;
   mainYear: number | null = null;
   halfOffset = 0;
-  from: string | null = null;
+  private detail?: { modal: Modal; key: string; archived: boolean };
   routineList: RoutineInfo[] = [];
   routineYears: Record<string, number> = {};
 
@@ -76,6 +76,7 @@ export class HabitView extends MarkdownRenderChild {
 
   onunload() {
     this.live = false;
+    this.detail?.modal.close();
     this.revision++;
     this.releaseFolder?.();
     this.releaseFolder = undefined;
@@ -88,7 +89,7 @@ export class HabitView extends MarkdownRenderChild {
     if (!this.checksInFlight) this.calendar.schedule();
   }
 
-  fullCard(wrap: HTMLElement, h: Habit, colorOf: (h: Habit) => string, readonly: boolean, noMore: boolean) {
+  fullCard(wrap: HTMLElement, h: Habit, colorOf: (h: Habit) => string, readonly: boolean) {
     const settings = this.plugin.prefs;
     const key = h.key;
     // When a block pins a year, omit navigation to other years.
@@ -152,7 +153,6 @@ export class HabitView extends MarkdownRenderChild {
     if (readonly) {
       o.onColor = o.onMore = o.onToggle = o.onSelect = o.onValue = o.onMonthGoal = o.onGoals = o.onPeriod = o.onExtend = o.onArchive = null;
     }
-    if (noMore) o.onMore = null;
     return renderHabit(wrap, h.name, h.set, o);
   }
 
@@ -241,27 +241,29 @@ export class HabitView extends MarkdownRenderChild {
       else wrap.createDiv({ cls: "hg-empty", text: th($ => $.dashboard.emptyActive) });
     } else if (this.opts.habits) {
       // A block selecting specific habits shows only their summary cards.
-      if (this.view === "detail" && !habits.find((x) => x.key === this.openKey)) this.view = "main";
-      if (this.view === "detail") this.renderDetail(wrap, habits, [], colorOf);
-      else {
-        if (!habits.length) wrap.createDiv({ cls: "hg-empty", text: th($ => $.dashboard.emptyRecords) });
-        const r = this.embedRange(today);
-        for (const h of habits) renderCompact(wrap, h, this.compactOpts(h, colorOf, today, r.mode, r.start, r.end, r.text));
-      }
+      if (!habits.length) wrap.createDiv({ cls: "hg-empty", text: th($ => $.dashboard.emptyRecords) });
+      const r = this.embedRange(today);
+      for (const h of habits) renderCompact(wrap, h, this.compactOpts(h, colorOf, today, r.mode, r.start, r.end, r.text));
     } else {
-      if (this.view === "detail" && !habits.find((x) => x.key === this.openKey)) this.view = "main";
-      if (this.view === "archdetail" && !archived.find((x) => x.key === this.openKey)) this.view = "archive";
       if (this.view === "routine" && !this.routineList.find((x) => x.key === this.openKey)) this.view = "main";
       if (this.view === "routine") this.renderRoutineDetail(wrap, habits, colorOf, today);
-      else if (this.view === "detail" || this.view === "archdetail") this.renderDetail(wrap, habits, archived, colorOf);
       else if (this.view === "archive") this.renderArchive(wrap, archived, colorOf, today);
       else this.renderMain(wrap, habits, archived, colorOf, today);
     }
 
+    this.mount(el, wrap);
+    const detail = this.detail;
+    if (detail) {
+      const h = (detail.archived ? archived : habits).find(item => item.key === detail.key);
+      if (h) this.renderDetail(detail.modal, h, colorOf);
+      else detail.modal.close();
+    }
+  }
+
+  private mount(el: HTMLElement, wrap: HTMLElement) {
     const active = el.querySelector<HTMLElement>(".hg-annual :focus, .hg-quick:focus, .hg-cal-cell:focus");
     const annualKey = active?.closest(".hg-card")?.querySelector<HTMLElement>(".hg-annual")?.dataset.annualKey;
-    el.empty();
-    el.appendChild(wrap);
+    el.replaceChildren(wrap);
     iconifyNav(wrap);
     if (this.dateFocus) {
       const control = wrap.querySelector<HTMLButtonElement>(`[data-hg-date-focus="${this.dateFocus}"]`);
@@ -280,10 +282,9 @@ export class HabitView extends MarkdownRenderChild {
     }
   }
 
-  go(view: ViewName, key?: string, from?: string) {
+  go(view: ViewName, key?: string) {
     this.view = view;
     this.openKey = key || null;
-    this.from = from || null;
     void this.render();
   }
 
@@ -316,7 +317,7 @@ export class HabitView extends MarkdownRenderChild {
       onOpen: () => {
         this.months[h.key] = isCurrent ? today : rangeEnd;
         this.years[h.key] = (isCurrent ? today : rangeEnd).getFullYear();
-        this.go("detail", h.key);
+        this.openDetail(h, colorOf);
       },
       onMore: (evt: MouseEvent) => this.plugin.openHabitMenu(evt, h),
       onGoals: (yr: number) => this.plugin.openGoals(h, yr),
@@ -345,7 +346,7 @@ export class HabitView extends MarkdownRenderChild {
       onFold: (v: boolean) => { void this.plugin.run(() => this.plugin.updatePrefs({ routineFolded: { ...settings.routineFolded, [r.key]: v } })); },
       onAdd: () => this.plugin.run(() => this.plugin.newHabit(r.name, r.folder)),
       onCell: (h: Habit, ds: string) => this.cellClick(h, ds),
-      onKid: (h: Habit) => this.go("detail", h.key, r.key),
+      onKid: (h: Habit) => this.openDetail(h, item => item.color || this.opts.color || settings.color),
     };
   }
 
@@ -446,21 +447,38 @@ export class HabitView extends MarkdownRenderChild {
 
   }
 
-  renderDetail(wrap: HTMLElement, habits: Habit[], archived: Habit[], colorOf: (h: Habit) => string) {
-    const arch = this.view === "archdetail";
-    const h = (arch ? archived : habits).find((x) => x.key === this.openKey);
-    if (!h) return;
-    const fromR = !arch && this.from ? this.routineList.find((x) => x.key === this.from) : undefined;
-    this.backBar(wrap, arch ? th($ => $.archive.title) : fromR ? fromR.name : th($ => $.dashboard.list), () => (fromR ? this.go("routine", fromR.key) : this.go(arch ? "archive" : "main")), h.name, colorOf(h), arch ? null : (evt) => this.plugin.openHabitMenu(evt, h));
-    if (arch) {
+  private openDetail(h: Habit, colorOf: (habit: Habit) => string) {
+    if (this.detail) return;
+    const modal = new Modal(this.plugin.app);
+    modal.modalEl.addClass("hg-detail-modal");
+    this.detail = { modal, key: h.key, archived: !!h.archived };
+    modal.onOpen = () => this.renderDetail(modal, h, colorOf);
+    modal.onClose = () => {
+      this.detail = undefined;
+      modal.contentEl.empty();
+      if (!this.live) return;
+      const buttons = this.containerEl.querySelectorAll<HTMLElement>("[data-habit-open]");
+      const trigger = [...buttons].find(button => button.dataset.habitOpen === h.key);
+      trigger?.focus({ preventScroll: true });
+    };
+    this.plugin.showModal(modal);
+  }
+
+  private renderDetail(modal: Modal, h: Habit, colorOf: (habit: Habit) => string) {
+    const wrap = modal.contentEl.doc.adoptNode(createDiv({ cls: "hg-wrap hg-v24" }));
+    modal.modalEl.setAttr("aria-label", h.name);
+    const scroll = modal.contentEl.scrollTop;
+    if (h.archived) {
       const ban = wrap.createDiv({ cls: "hg-archbanner" });
       const lastDs = [...h.set].sort().pop();
       ban.createDiv({ cls: "hg-archbanner-t", text: lastDs ? th($ => $.archive.readOnlyWithLastDate, { year: lastDs.slice(0, 4), month: lastDs.slice(5, 7), day: lastDs.slice(8, 10) }) : th($ => $.archive.readOnly) });
       const b = ban.createEl("button", { cls: "hg-abtn2 is-primary", text: th($ => $.archive.restore) });
-      b.addEventListener("click", () => { void this.plugin.run(async () => { await this.plugin.setArchived(h, false); this.go("main"); }); });
+      b.addEventListener("click", () => { void this.plugin.run(async () => { await this.plugin.setArchived(h, false); modal.close(); this.go("main"); }); });
       stopEditorGrab(b);
     }
-    this.fullCard(wrap, h, colorOf, arch, true);
+    this.fullCard(wrap, h, colorOf, !!h.archived);
+    this.mount(modal.contentEl, wrap);
+    modal.contentEl.scrollTop = scroll;
   }
 
   renderRoutineDetail(wrap: HTMLElement, habits: Habit[], colorOf: (h: Habit) => string, today: Date) {
@@ -512,7 +530,7 @@ export class HabitView extends MarkdownRenderChild {
     wrap.createDiv({ cls: "hg-rsubtitle", text: th($ => $.routine.habitsHeading, { count: kids.length }) });
     for (const h of kids) {
       const co = this.compactOpts(h, colorOf, today, "year", rs, re, String(year));
-      renderCompact(wrap, h, { ...co, onOpen: () => this.go("detail", h.key, r.key) });
+      renderCompact(wrap, h, co);
     }
     const add = wrap.createEl("button", { cls: "hg-add hg-radd-lg", text: th($ => $.routine.addToThisButton) });
     add.addEventListener("click", () => { void this.plugin.run(() => this.plugin.newHabit(r.name, r.folder)); });
@@ -525,7 +543,7 @@ export class HabitView extends MarkdownRenderChild {
     for (const h of archived) {
       renderArchiveRow(wrap, h, {
         color: colorOf(h), today,
-        onOpen: () => this.go("archdetail", h.key),
+        onOpen: () => this.openDetail(h, colorOf),
         onRestore: () => this.plugin.run(() => this.plugin.setArchived(h, false)),
       });
     }

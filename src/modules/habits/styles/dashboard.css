@@ -327,7 +327,10 @@ button.hg-more-lg {
   --hg-ink: color-mix(in srgb, var(--hg-on) 65%, var(--text-normal));
   --hg-tint: color-mix(in srgb, var(--hg-on) 12%, transparent);
 
-  padding: 14px 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--size-4-4);
+  padding: var(--size-4-4) 18px;
   border-radius: 19px;
   background: color-mix(in srgb, var(--hg-on) 4%, var(--background-primary));
   border-color: color-mix(in srgb, var(--hg-on) 18%, var(--background-modifier-border));
@@ -395,8 +398,8 @@ button.hg-more-lg {
   border-color: var(--hg-on);
 }
 
-.hg-summary .hg-annual {
-  padding: 13px 0;
+.hg-summary .hg-scroll.hg-annual {
+  padding: 0;
 }
 
 .hg-metrics {
@@ -438,7 +441,8 @@ button.hg-more-lg {
 
 @container habits (width <= 480px) {
   .hg-card.hg-summary {
-    padding: 12px;
+    gap: var(--size-4-3);
+    padding: var(--size-4-3);
   }
 
   .hg-actions button.hg-create {
@@ -463,8 +467,40 @@ button.hg-more-lg {
   margin-left: auto;
 }
 
-.hg-detail .hg-stats {
-  margin-bottom: 14px;
+.hg-detail .hg-annual + .hg-stats {
+  margin-block-start: var(--size-4-4);
+}
+
+@container habits (width <= 480px) {
+  .hg-detail .hg-annual + .hg-stats {
+    margin-block-start: var(--size-4-3);
+  }
+}
+
+.modal.hg-detail-modal {
+  --modal-width: 720px;
+
+  max-height: 92dvh;
+}
+
+.is-phone .modal.hg-detail-modal {
+  width: 100%;
+  max-height: 100dvh;
+}
+
+.hg-detail-modal .modal-content {
+  overscroll-behavior: contain;
+}
+
+.hg-detail-modal .hg-wrap {
+  margin: 0;
+}
+
+.hg-detail-modal .hg-card {
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 
 .hg-summary .hg-annual:hover + .hg-metrics .hg-ctotal {

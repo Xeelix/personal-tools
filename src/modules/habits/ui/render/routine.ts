@@ -77,6 +77,8 @@ export function renderRoutineCard(parent: HTMLElement, r: RoutineInfo, kids: Hab
         name.createSpan({ cls: "hg-rkdot" });
         name.createSpan({ text: h.name });
         name.setAttr("aria-label", th($ => $.habit.open, { name: h.name }));
+        name.dataset.habitOpen = h.key;
+        name.tabIndex = -1;
         name.addEventListener("click", () => o.onKid(h));
         stopEditorGrab(name);
         const cellsEl = row.createDiv({ cls: "hg-rkcells" });

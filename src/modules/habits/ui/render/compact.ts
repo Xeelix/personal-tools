@@ -116,6 +116,8 @@ export function renderCompact(parent: HTMLElement, h: Habit, o: CompactOpts) {
     card.addClass("hg-summary");
     const head = card.createDiv({ cls: "hg-summary-head" });
     const title = head.createEl("button", { cls: "hg-head-open", attr: { type: "button", "aria-label": th($ => $.habit.open, { name: h.name }) } });
+    title.dataset.habitOpen = h.key;
+    title.setAttr("aria-haspopup", "dialog");
     setIcon(title.createSpan({ cls: "hg-symbol" }), isM ? "chart-no-axes-column" : h.isItems ? "list-checks" : "circle-check");
     title.createSpan({ text: h.name });
     setIcon(title.createSpan({ cls: "hg-arrow" }), "chevron-right");
@@ -174,6 +176,8 @@ export function renderCompact(parent: HTMLElement, h: Habit, o: CompactOpts) {
   if (o.onMore) cardButton(right, "hg-more hg-more-lg", th($ => $.ui.habitMenu), o.onMore, "⋯");
   right.createSpan({ cls: "hg-chev", text: "›" });
   head.setAttr("aria-label", th($ => $.habit.open, { name: h.name }));
+  head.dataset.habitOpen = h.key;
+  head.tabIndex = -1;
   head.addEventListener("click", () => { void o.onOpen?.(); });
   stopEditorGrab(head);
 
@@ -212,6 +216,8 @@ export function renderArchiveRow(parent: HTMLElement, h: Habit, o: Pick<CompactO
   title.createSpan({ cls: "hg-name", text: h.name });
   title.createSpan({ cls: "hg-goal" + (badgeDone ? " is-done" : ""), text: badge });
   head.createSpan({ cls: "hg-chev", text: "›" });
+  head.dataset.habitOpen = h.key;
+  head.tabIndex = -1;
   head.addEventListener("click", () => { void o.onOpen?.(); });
   stopEditorGrab(head);
 
