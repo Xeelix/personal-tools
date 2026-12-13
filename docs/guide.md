@@ -4,15 +4,17 @@
 
 ## Record a first purchase
 
-Open **PT → Finance**. In an empty vault, create a book and add a card account. If you have an existing or incomplete book, check the [file layout](#files) instead of starting a second one.
+Open **PT → Finance**. If you’re starting from scratch, create a book and add an account for your card. If you already have a book or some files are missing, check the [file layout](#files) before creating another one.
 
-1. Set an opening balance for the currency and start date if the card already has funds. This is not income.
-2. Add an expense category such as Groceries. In the overview, record an expense with the account, category and amount.
-3. Select the purchase under **Recent transactions** to see its postings in place. Choose **View history** to highlight the purchase in History for the same period. Expand the highlighted row to open the source entry.
+1. If the card already has funds, set an opening balance with the currency and start date. This keeps it out of your income.
+2. Add an expense category called Books. In **Overview**, choose **Expense**, select the card and category, enter the amount and save. The example shows an $18.50 book.
+3. Click the purchase under **Recent transactions** to see both sides of the entry. Choose **View history** and expand the highlighted row to open the source text.
+
+**Have several receipts?** Instead of saving the first purchase, choose **Add another**. On desktop, click a row on the left to correct an amount. On a phone, review the list before saving. Totals are grouped by type and currency. You can undo the last removal.
+
+![Three draft purchases with the book selected for editing](assets/batch.webp)
 
 A refund reduces spending. Moving funds between your accounts is a transfer, not an expense. For a currency exchange, enter both actual amounts. Save appends the entry or batch to the journal.
-
-Choose **Add another** to keep entering transactions. On desktop, select a row beside the form to edit it. Totals group ready entries by type and currency. You can undo the last removal. On narrow screens, review the list before saving the batch.
 
 ## Read the overview
 
@@ -24,9 +26,13 @@ Expand income or spending to see categories. Select one to open History for the 
 
 Select an icon to preview a different one. Reset clears both overrides in the draft. Only Create or Save writes changes; Cancel discards them. Optional `icon` and `color` strings on the `open` directive override inherited styling. No migration is required.
 
+![Colors and icons for expenses and income](assets/categories.webp)
+
 ## Search history
 
 Opening History directly starts with all dates and no totals. The history link from the overview carries over the period and shows totals. Use **Filters** under the search box to choose dates, account, category and transaction type. Search the account and category lists by name. Remove one filter with its ×. **Newest / Oldest** changes the order. **Totals** asks for a period if none is selected; choose **All time** to include all dates. Totals span all matching pages, not just visible rows. A category matches a whole transaction: a split receipt may include other categories. Hiding totals keeps the filters.
+
+![December transactions grouped by date](assets/history.webp)
 
 ## Reconcile an account
 

@@ -2,17 +2,21 @@
 
 # Dashboards and widgets
 
-Paste the whole example into a regular note and open Reading view. Enable the modules you use and set up a book for Finance. Keep widgets out of `*.beancount.md` files.
+Paste this example into a regular note and open Reading view. Keep the blocks you want and enable the matching modules. For Finance, [set up a book](guide.md) first. Keep widgets out of `*.beancount.md` files.
+
+Two widgets from the example below: weekly check-ins and monthly cash flow. All data is fictional.
+
+![Weekly tracker and monthly cash flow in one note](assets/weekly-review.webp)
 
 ````markdown
 ```personal-tools
 view: navigation
 ```
 
-## Today
+## This week
 
 ```habit
-view: today
+view: week
 ```
 
 ## This month
@@ -54,6 +58,14 @@ Use each key once, one per line.
 - `compact`: `true` by default. Set `false` for more space.
 
 Select a widget title to open Finance. Expand the period total in Cash flow or Overview. Overview also has a collapsible list of recent transactions.
+
+For a compact list of balances, use this block:
+
+```finance
+view: accounts
+```
+
+<img src="assets/accounts.webp" width="390" alt="Five account balances in a narrow note">
 
 ## Habits
 

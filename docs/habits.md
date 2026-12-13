@@ -2,15 +2,23 @@
 
 # Habits
 
-## Try a daily walk
+## Example weekly goal
 
-Create a check-off habit named Walk in **PT → Habits**. Tap a cell to record a walk and tap again to undo. `1 of 4` means one of four planned days is complete. Only today is highlighted. Select the date range to open the calendar and choose a week. You can also record a walk on a past day.
+1. Open **PT → Habits**. Choose **+ New habit** at the top, or **+** on a phone.
+2. Name it *Morning walk*, choose a checkmark and set a goal of four walks a week. If you walk on fixed days, select those weekdays instead.
+3. Tap the check button on the card to log the first walk. `1 of 4` means three more walks will meet this week’s goal.
 
-**More options** contains the start date and routine. For checkmarks and action lists, set a duration here to start a challenge.
+In the weekly table, tap a cell to check it off or tap again to undo. Only today is highlighted. Select the date range to switch weeks.
 
 ## Year at a glance
 
-Use **+ New habit** at the top or **+** on a phone. Open **⋯** for the archive and period totals. Each year fits in a single grid. Use the check button for today or open a card to see the monthly calendar in a dialog. Close it to return to the same place in the list. Select a month name in the detailed chart to change the calendar below. Desktop users can also edit days directly in the year grid.
+Open the card to see the calendar. Pick a month above the year grid, then a day below. Close the dialog to return to the same card. On desktop you can also edit days directly in the year grid.
+
+In this example a new week has just started. The counter is back at `0/4`, but the five-week streak is intact. The best streak so far was 13 weeks.
+
+<img src="assets/month.webp" width="540" alt="Morning walks in December and streaks for the year">
+
+Open **⋯** above the cards for the archive and period totals. When creating a habit, use **More options** to set a start date or routine. For checkmarks and lists you can also set a challenge duration.
 
 ## Choose a format
 
@@ -23,4 +31,4 @@ Choose specific weekdays for a fixed schedule or a weekly count when the days ar
 
 ## Keep the history
 
-Archive a habit from its **⋯** menu to keep read-only history. Restoring brings the records back. By default, `personal-tools/Habits.md` is a view. The data lives under `personal-tools/habits/` in `list/`, `routine/` and `archive/`. Dates such as `07.12` are stored as `2025-12-07`. Changing the dashboard path does not move records.
+Archive a habit from its **⋯** menu to keep read-only history. Restoring brings the records back. By default, `personal-tools/Habits.md` is a view. The data lives under `personal-tools/habits/` in `list/`, `routine/` and `archive/`. The December 7 walk above is one line in the habit’s Markdown file: `- [x] 2026-12-07`. Changing the dashboard path does not move records.
