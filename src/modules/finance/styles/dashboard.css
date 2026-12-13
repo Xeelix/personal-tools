@@ -114,7 +114,9 @@
   border-radius: inherit;
 }
 
-.finance-display-period .finance-control {
+.finance-dashboard .finance-display-period .finance-control {
+  inline-size: auto;
+  white-space: nowrap;
   font-weight: var(--font-semibold);
   color: var(--text-normal);
 }
@@ -459,7 +461,10 @@
 }
 
 .finance-display-period {
+  --finance-visual: 100%;
+
   display: flex;
+  min-inline-size: max-content;
   grid-area: 1 / 2 / 3 / 3;
   background: var(--background-secondary);
   border-radius: var(--radius-m);
@@ -467,6 +472,8 @@
 }
 
 .finance-dashboard .finance-display-period button[aria-pressed="true"] {
+  --finance-control-hover: transparent;
+
   background: var(--background-primary);
   box-shadow: var(--shadow-s);
   color: var(--text-accent);
