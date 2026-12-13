@@ -4,9 +4,8 @@ import { monthName, monthlyAmountGoal, th, unitLabel } from "../../locale";
 import { addDays, fmt, monthKey, pad, toDate, weekMonthKey, weekStartOf } from "../../domain/dates";
 import { daysLabel, fmtDur, fmtNum, fmtQty } from "../../domain/format";
 import { freqOfWeek, goalForMonth, scheduleAt } from "../../domain/stats";
-import { addMoreButton, makeColorDot, stopEditorGrab } from "../controls";
-import { renderWeekTop } from "./weekTop";
-import { modeTabs, renderPeriodView } from "./periodView";
+import { addMoreButton, quickAction, makeColorDot, stopEditorGrab } from "../controls";
+import { renderPeriodView } from "./periodView";
 import { UNIT_HOURS } from "../../domain/constants";
 
 export function renderMeasured(parent: HTMLElement, name: string, entries: Map<string, number>, opts: CardOpts): HTMLElement {
@@ -37,7 +36,7 @@ export function renderMeasured(parent: HTMLElement, name: string, entries: Map<s
     if (hit(ds, v)) mDone++;
   }
 
-  const card = parent.createDiv({ cls: "hg-card is-measure" });
+  const card = parent.createDiv({ cls: "hg-card hg-detail is-measure" });
   if (opts.color) card.style.setProperty("--hg-on", opts.color);
 
   const head = card.createDiv({ cls: "hg-head" });
@@ -52,6 +51,7 @@ export function renderMeasured(parent: HTMLElement, name: string, entries: Map<s
   chip.setAttr("aria-label", th($ => $.goals.setMonthly));
   if (opts.onGoals) chip.addEventListener("click", () => { void opts.onGoals?.(today.getFullYear()); });
   stopEditorGrab(chip);
+  quickAction(head, name, opts, todayStr, hit(todayStr, tv));
   addMoreButton(head, opts);
 
   const stats = card.createDiv({ cls: "hg-stats" });
@@ -73,25 +73,6 @@ export function renderMeasured(parent: HTMLElement, name: string, entries: Map<s
   else stat(mDone, th($ => $.stats.daysTarget, { target: monthLen }), th($ => $.stats.thisMonth), mDone > 0);
   stat(...sv(mSum), th($ => $.stats.monthTotal));
   stats.addClass("hg-stats-3");
-
-  renderWeekTop(card, {
-    ...opts, kind: "measure", today, weekStart, freqOf, unit,
-    value: (ds: string) => entries.get(ds) || 0,
-    goalOf: (ds: string) => goalForMonth(goals, ds.slice(0, 7)),
-    hit: (ds: string) => hit(ds, entries.get(ds) || 0),
-    onTap: opts.onValue ? (ds: string) => opts.onValue?.(ds, entries.get(ds) || 0) : null,
-  });
-
-  if (opts.mode === "month") {
-    renderPeriodView(card, {
-      ...opts, kind: "measure", today, weekStart, freqOf, unit,
-      value: (ds: string) => entries.get(ds) || 0,
-      goalOf: (ds: string) => goalForMonth(goals, ds.slice(0, 7)),
-      hit: (ds: string) => hit(ds, entries.get(ds) || 0),
-      onCell: opts.onValue ? (ds: string) => opts.onValue?.(ds, entries.get(ds) || 0) : null,
-    });
-    return card;
-  }
 
   const bar = card.createDiv({ cls: "hg-yearbar" });
   const nav = bar.createDiv({ cls: "hg-yearnav" });
@@ -115,9 +96,17 @@ export function renderMeasured(parent: HTMLElement, name: string, entries: Map<s
   for (const [ds, v] of entries) if (ds.startsWith(`${year}-`)) ySum += v;
   const right = bar.createDiv({ cls: "hg-barright" });
   right.createSpan({ cls: "hg-yearsum", text: th($ => $.stats.yearAmount, { year, amount: fmtQty(ySum, unit) }) });
-  if (opts.onMode) modeTabs(right, "year", opts.onMode);
+
 
   renderAnnual(card, new Date(year, 0, 1), new Date(year, 11, 31), new Set(), { ...opts, entries, unit });
+  card.appendChild(stats);
+  renderPeriodView(card, {
+    ...opts, kind: "measure", today, weekStart, freqOf, unit,
+    value: (ds: string) => entries.get(ds) || 0,
+    goalOf: (ds: string) => goalForMonth(goals, ds.slice(0, 7)),
+    hit: (ds: string) => hit(ds, entries.get(ds) || 0),
+    onCell: opts.onValue ? (ds: string) => opts.onValue?.(ds, entries.get(ds) || 0) : null,
+  });
 
   const table = card.createDiv({ cls: "hg-months" });
   const tbar = table.createDiv({ cls: "hg-mtitle" });

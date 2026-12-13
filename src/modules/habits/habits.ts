@@ -150,6 +150,13 @@ export class Habits {
     this.refresh();
   }
 
+  openOverviewMenu(evt: MouseEvent, count: number, archive: () => void, totals: boolean, toggle: () => void) {
+    const menu = new Menu().setUseNativeMenu(false);
+    menu.addItem(i => i.setTitle(`${th($ => $.archive.title)} · ${count}`).setIcon("archive").onClick(archive));
+    menu.addItem(i => i.setTitle(th($ => $.dashboard.showTotal)).setChecked(totals).onClick(toggle));
+    this.showMenu(menu, evt);
+  }
+
   openRoutineMenu(evt: MouseEvent, r: RoutineInfo) {
     const menu = new Menu();
     menu.addItem(i => i.setTitle(th($ => $.colors.change)).setIcon("palette").onClick(() => this.openColorMenu(evt, r)));
@@ -214,7 +221,6 @@ export class Habits {
       menu.addItem(i => i.setTitle(th($ => $.routine.moveTo, { name: r.name })).onClick(() => this.run(() => this.setRoutine(h, r.name))));
     }
     if (h.routine) menu.addItem(i => i.setTitle(th($ => $.routine.remove)).onClick(() => this.run(() => this.setRoutine(h, ""))));
-    menu.addItem(i => i.setTitle(th($ => $.record.logPast)).onClick(() => this.openRecorder(new Date(), h.folder)));
     menu.addItem(i => i.setTitle(th($ => $.archive.move)).setIcon("archive").onClick(() => this.run(() => this.setArchived(h, true))));
     this.showMenu(menu, evt);
   }

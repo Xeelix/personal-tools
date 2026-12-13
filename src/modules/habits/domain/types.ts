@@ -103,7 +103,6 @@ export interface CardOpts {
   range?: "recent" | "year" | "all";
   year?: number;
   yearFixed?: boolean;
-  mode?: "year" | "month";
   monthAnchor?: Date;
   weekAnchor?: Date;
   freqs?: MonthMap;
@@ -121,12 +120,12 @@ export interface CardOpts {
   focusDay?: DateStr;
   gridScroll?: number;
   gridKey?: string;
-  annualMonths?: Map<string, string>;
+  onMonth?: Cb<[Date]>;
+  showTotal?: boolean;
   goalsFolded?: boolean;
   onColor?: Cb<[MouseEvent]>;
   onMore?: Cb<[MouseEvent]>;
   onYear?: Cb<[number]>;
-  onMode?: Cb<["year" | "month"]>;
   onNav?: Cb<[number]>;
   onWeekNav?: Cb<[number]>;
   onExtend?: Cb<[number]>;
@@ -169,7 +168,7 @@ export interface TodayOpts {
 }
 
 /** What the summary card on the main screen needs. */
-export interface CompactOpts extends Omit<CardOpts, "mode" | "today" | "weekStart"> {
+export interface CompactOpts extends Omit<CardOpts, "today" | "weekStart"> {
   today: Date;
   weekStart: number;
   mode?: "year" | "half";

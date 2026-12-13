@@ -1,13 +1,12 @@
 import { renderAnnual } from "./annual";
 import type { CardOpts } from "../../domain/types";
 import { monthName, th } from "../../locale";
-import { addDays, toDate, weekStartOf } from "../../domain/dates";
+import { addDays, fmt, toDate, weekStartOf } from "../../domain/dates";
 import { computeStats, computeWeeklyStats, freqOfWeek } from "../../domain/stats";
-import { addMoreButton, makeColorDot, stopEditorGrab } from "../controls";
+import { addMoreButton, quickAction, makeColorDot, stopEditorGrab } from "../controls";
 import { renderChallenge } from "./challenge";
 import { renderMeasured } from "./measured";
-import { renderWeekTop } from "./weekTop";
-import { modeTabs, renderPeriodView } from "./periodView";
+import { renderPeriodView } from "./periodView";
 
 export function renderHabit(parent: HTMLElement, name: string, set: Set<string>, opts: CardOpts): HTMLElement {
   if (opts.period && !opts.measure) return renderChallenge(parent, name, set, opts);
@@ -23,7 +22,7 @@ export function renderHabit(parent: HTMLElement, name: string, set: Set<string>,
   const st = wst ?? dst!;
 
 
-  const card = parent.createDiv({ cls: "hg-card" });
+  const card = parent.createDiv({ cls: "hg-card hg-detail" });
   if (opts.color) card.style.setProperty("--hg-on", opts.color);
 
   const head = card.createDiv({ cls: "hg-head" });
@@ -39,6 +38,7 @@ export function renderHabit(parent: HTMLElement, name: string, set: Set<string>,
     chip.addEventListener("click", () => { void opts.onGoals?.(today.getFullYear()); });
     stopEditorGrab(chip);
   }
+  quickAction(head, name, opts, fmt(today), st.doneToday);
   addMoreButton(head, opts);
 
   const stats = card.createDiv({ cls: "hg-stats" });
@@ -59,23 +59,6 @@ export function renderHabit(parent: HTMLElement, name: string, set: Set<string>,
     stat(dst.longest, th($ => $.units.days), th($ => $.stats.bestStreak));
     stat(dst.monthDone, `/${dst.monthDays}`, th($ => $.calendar.thisMonth));
     stat(dst.total, th($ => $.units.times), th($ => $.stats.overall));
-  }
-
-  renderWeekTop(card, {
-    ...opts, kind: "check", today, weekStart, freqOf,
-    value: (ds: string) => (set.has(ds) ? 1 : 0),
-    hit: (ds: string) => set.has(ds),
-    onTap: opts.onToggle ? (ds: string) => opts.onToggle?.(ds, !set.has(ds)) : null,
-  });
-
-  if (year && opts.mode === "month") {
-    renderPeriodView(card, {
-      ...opts, kind: "check", today, weekStart, freqOf,
-      value: (ds: string) => (set.has(ds) ? 1 : 0),
-      hit: (ds: string) => set.has(ds),
-      onCell: opts.onSelect ? (ds: string) => opts.onSelect?.(ds) : opts.onToggle ? (ds: string) => opts.onToggle?.(ds, !set.has(ds)) : null,
-    });
-    return card;
   }
 
   if (year) {
@@ -102,7 +85,6 @@ export function renderHabit(parent: HTMLElement, name: string, set: Set<string>,
     for (const d of set) if (d.startsWith(prefix)) yearCount++;
     const right = bar.createDiv({ cls: "hg-barright" });
     right.createSpan({ cls: "hg-yearsum", text: th($ => $.stats.yearCount, { year, count: yearCount }) });
-    if (opts.onMode) modeTabs(right, "year", opts.onMode);
   }
 
   let start: Date;
@@ -116,5 +98,12 @@ export function renderHabit(parent: HTMLElement, name: string, set: Set<string>,
     end = today;
   }
   renderAnnual(card, start, end, set, opts);
+  card.appendChild(stats);
+  renderPeriodView(card, {
+    ...opts, kind: "check", today, weekStart, freqOf,
+    value: (ds: string) => (set.has(ds) ? 1 : 0),
+    hit: (ds: string) => set.has(ds),
+    onCell: opts.onSelect ? (ds: string) => opts.onSelect?.(ds) : opts.onToggle ? (ds: string) => opts.onToggle?.(ds, !set.has(ds)) : null,
+  });
   return card;
 }

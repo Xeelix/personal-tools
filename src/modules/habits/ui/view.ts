@@ -1,4 +1,4 @@
-import { MarkdownRenderChild } from "obsidian";
+import { MarkdownRenderChild, setIcon } from "obsidian";
 import { CalendarRefresh } from "./calendar-refresh";
 import type { Habits } from "../habits";
 import type { BlockOptions, CardOpts, CompactOpts, DateStr, Habit, RoutineInfo, RoutineOpts, TodayOpts } from "../domain/types";
@@ -8,7 +8,7 @@ import { addDays, fmt, toDate, weekStartOf } from "../domain/dates";
 import { FIRST_PICKER_YEAR, HabitDatePicker } from "./modals/datePicker";
 import { validDate } from "../domain/records";
 import { gridKey } from "./render/dateFocus";
-import { goalForMonth } from "../domain/stats";
+import { goalForMonth, doneOf } from "../domain/stats";
 import { parseBlock } from "../domain/parse";
 import { cardButton, iconifyNav, stopEditorGrab } from "./controls";
 import { renderHabit } from "./render/habit";
@@ -51,14 +51,13 @@ export class HabitView extends MarkdownRenderChild {
   private dateFocus?: string;
   private checksInFlight = 0;
 
-  private annualMonths = new Map<string, string>();
+  private showTotal = true;
   private gridPositions = new Map<string, number>();
 
   private selectDay(ds: DateStr, focus: string) {
     const now = new Date(), today = fmt(now);
     if (!validDate(ds) || ds > today || Number(ds.slice(0, 4)) < FIRST_PICKER_YEAR) return;
     const date = toDate(ds);
-    this.annualMonths.clear();
     this.chosenDay = ds === today ? undefined : ds;
     this.mainYear = date.getFullYear() === now.getFullYear() ? null : date.getFullYear();
     this.halfOffset = Math.floor(((now.getFullYear() - date.getFullYear()) * 12 + now.getMonth() - date.getMonth()) / 6);
@@ -95,22 +94,24 @@ export class HabitView extends MarkdownRenderChild {
     // When a block pins a year, omit navigation to other years.
     const fixedYear = this.opts.year === "this" ? new Date().getFullYear() : this.opts.year || 0;
     const common = {
-      gridKey: key, annualMonths: this.annualMonths,
+      gridKey: key,
+      onMonth: (month: Date) => { this.months[key] = month; void this.render(); },
       color: colorOf(h),
       onColor: (evt: MouseEvent) => this.plugin.openColorMenu(evt, h),
       weeks: this.opts.weeks || 20,
       range: this.opts.weeks && !fixedYear ? "recent" as const : "year" as const,
       year: fixedYear || this.years[key],
       yearFixed: !!fixedYear,
-      onYear: (y: number) => { this.annualMonths.delete(key); this.years[key] = y; void this.render(); },
-      mode: ((settings.modes || {})[key] === "month") ? "month" as const : "year" as const,
-      onMode: (m: "year" | "month") => { void this.plugin.run(() => this.plugin.updatePrefs({ modes: { ...settings.modes, [key]: m } })); },
-      monthAnchor: this.months[key],
+      onYear: (y: number) => { this.months[key] = new Date(y, 0, 1); this.years[key] = y; void this.render(); },
+      monthAnchor: this.months[key] ?? (fixedYear ? new Date(fixedYear, 0, 1) : undefined),
       weekAnchor: this.weekAnchors[key],
       onNav: (delta: number) => {
         const now = new Date();
-        const cur = this.months[key] || new Date(now.getFullYear(), now.getMonth(), 1);
-        this.months[key] = delta === 0 ? undefined : new Date(cur.getFullYear(), cur.getMonth() + delta, 1);
+        const cur = this.months[key] ?? new Date(fixedYear || now.getFullYear(), fixedYear ? 0 : now.getMonth(), 1);
+        const next = delta === 0 ? now : new Date(cur.getFullYear(), cur.getMonth() + delta, 1);
+        if (fixedYear && next.getFullYear() !== fixedYear) return;
+        this.months[key] = next;
+        this.years[key] = next.getFullYear();
         void this.render();
       },
       weekStart: settings.weekStart,
@@ -139,7 +140,7 @@ export class HabitView extends MarkdownRenderChild {
       o = {
         ...common,
         onToggle: settings.clickToToggle ? (ds: string, on: boolean) => this.saveCheck(h, ds, on) : null,
-        onSelect: h.items ? (ds: string) => { this.selDays[key] = ds; void this.render(); } : null,
+        onSelect: h.items ? (ds: string) => { this.selDays[key] = ds; if (settings.clickToToggle) void this.saveCheck(h, ds, !h.set.has(ds)); else void this.render(); } : null,
       };
     } else {
       o = {
@@ -156,6 +157,7 @@ export class HabitView extends MarkdownRenderChild {
   }
 
   private async saveCheck(h: Habit, ds: DateStr, on: boolean) {
+    if (h.isItems && h.set.has(ds)) { this.plugin.openItems(h, ds); return false; }
     // Coalesce overlapping writes; the active tracker need not wait for the file watcher.
     this.revision++; // Ignore a stale refresh already reading the pre-click snapshot.
     this.checksInFlight++;
@@ -256,8 +258,8 @@ export class HabitView extends MarkdownRenderChild {
       else this.renderMain(wrap, habits, archived, colorOf, today);
     }
 
-    const active = el.querySelector<HTMLElement>(".hg-annual :focus");
-    const annualKey = active?.closest<HTMLElement>(".hg-annual")?.dataset.annualKey;
+    const active = el.querySelector<HTMLElement>(".hg-annual :focus, .hg-quick:focus, .hg-cal-cell:focus");
+    const annualKey = active?.closest(".hg-card")?.querySelector<HTMLElement>(".hg-annual")?.dataset.annualKey;
     el.empty();
     el.appendChild(wrap);
     iconifyNav(wrap);
@@ -267,8 +269,13 @@ export class HabitView extends MarkdownRenderChild {
       this.dateFocus = undefined;
     } else if (active && annualKey !== undefined) {
       const grid = [...wrap.querySelectorAll<HTMLElement>(".hg-annual")].find(g => g.dataset.annualKey === annualKey);
-      const { annualDate, month } = active.dataset;
-      const selector = annualDate ? `[data-annual-date="${annualDate}"]` : month ? `[data-month="${month}"]` : ".hg-overview";
+      const { annualDate, month, calendarDay } = active.dataset;
+      if (calendarDay || active.hasClass("hg-quick")) {
+        const selector = calendarDay ? `[data-calendar-day="${calendarDay}"]` : ".hg-quick";
+        grid?.closest(".hg-card")?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+        return;
+      }
+      const selector = annualDate ? `[data-annual-date="${annualDate}"]` : `[data-month="${month}"]`;
       grid?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
     }
   }
@@ -297,16 +304,20 @@ export class HabitView extends MarkdownRenderChild {
 
   compactOpts(h: Habit, colorOf: (h: Habit) => string, today: Date, mode: "year" | "half", rangeStart: Date, rangeEnd: Date, rangeText: string): CompactOpts {
     const settings = this.plugin.prefs;
-    const isCurrent = today >= rangeStart && today <= rangeEnd;
+    const isCurrent = fmt(today) >= fmt(rangeStart) && fmt(today) <= fmt(rangeEnd);
     return {
       color: colorOf(h), today, weekStart: settings.weekStart, mode, rangeStart, rangeEnd, rangeText,
       isCurrent, refDate: isCurrent ? today : rangeEnd,
       focusDay: this.chosenDay ?? fmt(today),
-      annualMonths: this.annualMonths,
+      showTotal: this.showTotal,
       gridScroll: this.gridPositions.get(gridKey(h.key, rangeStart, rangeEnd)),
       gridKey: gridKey(h.key, rangeStart, rangeEnd),
       onColor: (evt: MouseEvent) => this.plugin.openColorMenu(evt, h),
-      onOpen: () => this.go("detail", h.key),
+      onOpen: () => {
+        this.months[h.key] = isCurrent ? today : rangeEnd;
+        this.years[h.key] = (isCurrent ? today : rangeEnd).getFullYear();
+        this.go("detail", h.key);
+      },
       onMore: (evt: MouseEvent) => this.plugin.openHabitMenu(evt, h),
       onGoals: (yr: number) => this.plugin.openGoals(h, yr),
       onToggle: (h.kind === "check" && settings.clickToToggle) ? (ds: string, on: boolean) => this.saveCheck(h, ds, on) : null,
@@ -319,12 +330,12 @@ export class HabitView extends MarkdownRenderChild {
 
   routineOpts(r: RoutineInfo, today: Date, mode: "year" | "half", rangeStart: Date, rangeEnd: Date, rangeText: string): RoutineOpts {
     const settings = this.plugin.prefs;
-    const isCurrent = today >= rangeStart && today <= rangeEnd;
+    const isCurrent = fmt(today) >= fmt(rangeStart) && fmt(today) <= fmt(rangeEnd);
     return {
       color: r.color || this.opts.color || settings.color, today, weekStart: settings.weekStart, mode, rangeStart, rangeEnd, rangeText,
       isCurrent, refDate: isCurrent ? today : rangeEnd,
       focusDay: this.chosenDay ?? fmt(today),
-      annualMonths: this.annualMonths,
+      showTotal: this.showTotal,
       gridScroll: this.gridPositions.get(gridKey(r.key, rangeStart, rangeEnd)),
       gridKey: gridKey(r.key, rangeStart, rangeEnd),
       onColor: (evt: MouseEvent) => this.plugin.openColorMenu(evt, r),
@@ -358,9 +369,6 @@ export class HabitView extends MarkdownRenderChild {
     const settings = this.plugin.prefs;
     const mode: "year" | "half" = settings.gridMode === "half" ? "half" : "year";
 
-    let earliest = "";
-    for (const h of habits) for (const ds of h.set) if (!earliest || ds < earliest) earliest = ds;
-
     let rangeStart: Date, rangeEnd: Date, label: string, rangeText: string, canPrev: boolean, atNow: boolean, onPrev: () => void, onNext: () => void, onNow: () => void;
     if (mode === "year") {
       const cur = today.getFullYear();
@@ -389,7 +397,22 @@ export class HabitView extends MarkdownRenderChild {
     }
 
     const bar = wrap.createDiv({ cls: "hg-topbar hg-maintop" });
-    const nav = bar.createDiv({ cls: "hg-yearnav" });
+    const heading = bar.createDiv({ cls: "hg-heading" });
+    heading.createEl("strong", { text: th($ => $.today.habits) });
+    const ds = fmt(today);
+    const active = habits.filter(h => !h.period || (ds >= h.period.start && ds < fmt(addDays(toDate(h.period.start), h.period.days))));
+    heading.createDiv({ cls: "hg-summary-count", text: th($ => $.routine.todayProgress, { done: active.filter(h => doneOf(h, ds)).length, total: active.length }) });
+    const actions = bar.createDiv({ cls: "hg-actions" });
+    const add = actions.createEl("button", { cls: "hg-create mod-cta", attr: { type: "button", "aria-label": th($ => $.dashboard.newHabit) } });
+    setIcon(add, "plus");
+    add.createSpan({ text: th($ => $.dashboard.newHabit) });
+    add.addEventListener("click", () => { void this.plugin.run(() => this.plugin.newHabit(undefined, this.folderPath ?? undefined)); });
+    stopEditorGrab(add);
+    cardButton(actions, "hg-actions-more", th($ => $.ui.more), evt => this.plugin.openOverviewMenu(evt, archived.length,
+      () => this.go("archive"), this.showTotal, () => { this.showTotal = !this.showTotal; void this.render(); }), "⋯");
+    if (habits.length) renderTodayBar(wrap, habits, today, this.todayOpts(colorOf, today));
+    else wrap.createDiv({ cls: "hg-empty", text: th($ => $.dashboard.emptyActive) });
+    const nav = wrap.createDiv({ cls: "hg-yearnav hg-range-nav" });
     const btn = (text: string, aria: string, enabled: boolean, fn: () => void) => {
       const b = nav.createEl("button", { cls: "hg-yearbtn", text });
       b.setAttr("aria-label", aria);
@@ -403,19 +426,8 @@ export class HabitView extends MarkdownRenderChild {
     const now = nav.createSpan({ cls: "hg-yearbtn hg-thisyear" + (atNow ? " is-ghost" : ""), text: th($ => $.calendar.thisYear) });
     if (!atNow) now.addEventListener("click", () => { onNow(); void this.render(); });
     stopEditorGrab(now);
-    const rbar = bar.createDiv({ cls: "hg-rbar" });
-    const ab = rbar.createEl("button", { cls: "hg-archbtn" });
-    ab.createSpan({ text: th($ => $.archive.title) });
-    ab.createSpan({ cls: "hg-archn", text: String(archived.length) });
-    ab.setAttr("aria-label", th($ => $.archive.open));
-    ab.addEventListener("click", () => this.go("archive"));
-    stopEditorGrab(ab);
-
-    if (habits.length) renderTodayBar(wrap, habits, today, this.todayOpts(colorOf, today));
-    else wrap.createDiv({ cls: "hg-empty", text: th($ => $.dashboard.emptyActive) });
-
     const rsStr = fmt(rangeStart), reStr = fmt(rangeEnd);
-    const todayInRange = today >= rangeStart && today <= rangeEnd;
+    const todayInRange = ds >= rsStr && ds <= reStr;
     const visible = habits.filter((h) => {
       let first = "";
       for (const ds of (h.kind === "measure" ? [...h.entries].filter(([, v]) => v > 0).map(([d]) => d) : h.set)) if (!first || ds < first) first = ds;
@@ -432,13 +444,6 @@ export class HabitView extends MarkdownRenderChild {
       else renderRoutineCard(wrap, u.routine, u.kids, this.routineOpts(u.routine, today, mode, rangeStart, rangeEnd, rangeText));
     }
 
-    const foot = wrap.createDiv({ cls: "hg-foot" });
-    const add = foot.createEl("button", { cls: "hg-add", text: th($ => $.dashboard.newHabit) });
-    add.addEventListener("click", () => { void this.plugin.run(() => this.plugin.newHabit(undefined, this.folderPath ?? undefined)); });
-    stopEditorGrab(add);
-    const rec = foot.createEl("button", { cls: "hg-add", text: th($ => $.record.logPast) });
-    rec.addEventListener("click", () => this.plugin.openRecorder(new Date(), this.folderPath ?? undefined));
-    stopEditorGrab(rec);
   }
 
   renderDetail(wrap: HTMLElement, habits: Habit[], archived: Habit[], colorOf: (h: Habit) => string) {

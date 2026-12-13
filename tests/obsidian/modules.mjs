@@ -183,6 +183,24 @@ export async function verifyModules(ev, wait, today, locale, movePointer) {
     } finally { wrap.style.width = old; }
   })()`), true);
   assert.equal(await ev(readDemo), savedHabit);
+  assert.equal(await ev(`!!(${main}).querySelector('.hg-maintop .hg-create') && !(${main}).querySelector('.hg-foot') && !!(${main}).querySelector('.hg-quick')`), true, 'Creation in header and quick check on card');
+  await ev(`(${main}).querySelector('.hg-create').click()`);
+  await wait(`document.querySelector('.hg-create-modal')`);
+  await ev(`document.querySelector('.hg-create-modal .hg-modal-btns button:not(.mod-cta)').click()`);
+  await wait(`!document.querySelector('.hg-create-modal')`);
+  await ev(`(${main}).querySelector('.hg-actions-more').click()`);
+  await wait(`document.querySelector('.menu .menu-item')`);
+  assert.equal(await ev(`!!document.querySelector('.menu') && !/Log past days|Отметить прошлые дни/.test(document.querySelector('.menu').textContent)`), true);
+  await ev(`document.querySelector('.menu .menu-item').click()`);
+  await wait(`document.querySelector('.workspace-leaf.mod-active .hg-backbtn')`);
+  await ev(`document.querySelector('.workspace-leaf.mod-active .hg-backbtn').click()`);
+  await wait(main);
+  const quick = `(${main}).querySelector('.hg-summary .hg-quick')`;
+  for (const pressed of [false, true]) {
+    assert.equal(await ev(`(() => {const b=${quick}; b.click();return b.getAttribute('aria-pressed')})()`), String(pressed));
+    await wait(`(${quick})?.matches(':not([aria-busy])') && (${quick}).getAttribute('aria-pressed') === '${pressed}'`);
+    assert.equal((await ev(readDemo)).includes(`- [x] ${today}`), pressed);
+  }
   const annual = `[...document.querySelectorAll('.workspace-leaf.mod-active .hg-scroll.is-year .hg-cell.is-today.is-clickable')].find(el => el.offsetWidth)`;
   for (const detail of [false, true]) {
     if (detail) await ev(`(${main}).querySelector('.hg-compact .hg-head-open').click()`);
@@ -196,15 +214,15 @@ export async function verifyModules(ev, wait, today, locale, movePointer) {
           if (width >= 619) wrap.style.width = (width + width - grid.clientWidth) + 'px';
           const labels = [...grid.querySelectorAll('.hg-axis')].filter(el => el.offsetWidth);
           const dates = grid.querySelectorAll('[data-annual-date]');
-          return labels.length === (width <= 620 ? 2 : 1) && labels.every(axis => axis.children.length === 7 && [...axis.children].every(d => d.textContent)) &&
+          return labels.length === (${detail} ? 1 : 0) && labels.every(axis => axis.children.length === 7 && [...axis.children].every(d => d.textContent)) &&
             [...dates].every(cell => {
               const box = cell.getBoundingClientRect();
               const row = Number(cell.style.getPropertyValue('--row')) - 2;
-              return box.width >= 5 && labels.some(axis => {
+              return box.width >= 3 && (!${detail} || labels.some(axis => {
                 const label = axis.children[row].getBoundingClientRect();
                 return box.left - label.right >= 5 && Math.abs(label.top + label.height / 2 - box.top - box.height / 2) < 1;
-              });
-            }) && grid.scrollWidth <= grid.clientWidth + 1 && dates.length === (new Date(${today.slice(0,4)}, 1, 29).getMonth() === 1 ? 366 : 365) &&
+              }));
+            }) && new Set([...dates].map(d => getComputedStyle(d).gridRowStart)).size === 7 && grid.scrollWidth <= grid.clientWidth + 1 && dates.length === (new Date(${today.slice(0,4)}, 1, 29).getMonth() === 1 ? 366 : 365) &&
             new Set([...dates].map(d => d.dataset.annualDate)).size === dates.length;
         });
       } finally { wrap.style.width = old; }
@@ -218,12 +236,13 @@ export async function verifyModules(ev, wait, today, locale, movePointer) {
       const wheel = new WheelEvent('wheel',{ bubbles:true, cancelable:true, deltaY:50 });
       grid.dispatchEvent(wheel);
       return !wheel.defaultPrevented && !grid.scrollLeft && before === cell.className &&
-        getComputedStyle(cell).cursor === 'default' && grid.querySelectorAll('[data-month]').length === 12;
+        getComputedStyle(cell).cursor === 'default' && grid.querySelectorAll('[data-month]').length === (${detail} ? 12 : 0);
     })()`), true, 'No drag, stray check or wheel interception');
-    const monthButton = `(${tracker}).querySelector('[data-month="${today.slice(0,7)}"]')`;
     if (detail) {
-      await ev(`(${monthButton}).click()`);
-      await wait(`(${tracker}).classList.contains('is-zoom') && (${annual}).offsetWidth > 24`);
+      await ev(`(${tracker}).querySelector('[data-month="${today.slice(0,4)}-01"]').click()`);
+      await wait(`(${tracker}).closest('.hg-card').querySelector('.hg-cal [data-calendar-day="${today.slice(0,4)}-01-01"]:not(.is-outside)')`);
+      await ev(`(${tracker}).querySelector('[data-month="${today.slice(0,7)}"]').click()`);
+      await wait(`(${tracker}).closest('.hg-card').querySelector('.hg-cal .is-today')?.offsetWidth > 24`);
     }
     const immediate = await ev(`(() => {
       const cell = ${annual};
@@ -236,11 +255,6 @@ export async function verifyModules(ev, wait, today, locale, movePointer) {
     await wait(`(${annual})?.matches(':not([aria-busy])') && (${annual}).classList.contains('is-on') === ${detail}`);
     assert.equal((await ev(readDemo)).includes(`- [x] ${today}`), detail);
     assert.equal(await ev(`document.activeElement === ${annual}`), true, 'Keep keyboard focus on the checked day');
-    if (detail) {
-      assert.equal(await ev(`(${tracker}).classList.contains('is-zoom')`), true);
-      await ev(`(${annual}).dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}))`);
-      await wait(`document.activeElement === ${monthButton}`);
-    }
   }
   await ev(`document.querySelector('.workspace-leaf.mod-active .hg-backbtn').click()`);
   await wait(main);

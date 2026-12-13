@@ -1,16 +1,18 @@
+import { Platform, setIcon } from "obsidian";
+import { weekTargetOf } from "./today";
 import { renderAnnual } from "./annual";
 import type { CompactOpts, Habit } from "../../domain/types";
 import { layoutCalendar, markDateFocus } from "./dateFocus";
 import { WEEK_MS } from "../../domain/constants";
-import { dateParts, dateLabel, dayName, monthName, monthlyAmountGoal, th } from "../../locale";
-import { addDays, fmt, monthKey, toDate, weekStartOf } from "../../domain/dates";
-import { daysLabel, fmtQty } from "../../domain/format";
-import { freqOfWeek, goalForMonth, isSchedDay, scheduleAt, weekCounts } from "../../domain/stats";
-import { cardButton, bindGridCheck, makeColorDot, stopEditorGrab } from "../controls";
+import { dateParts, dateLabel, dayName, monthName, th } from "../../locale";
+import { addDays, fmt, toDate, weekStartOf } from "../../domain/dates";
+import { fmtQty } from "../../domain/format";
+import { freqOfWeek, isSchedDay, doneOf, weekCounts } from "../../domain/stats";
+import { cardButton, bindGridCheck, quickAction, makeColorDot, stopEditorGrab } from "../controls";
 
 export function compactGrid(card: HTMLElement, h: Habit, o: CompactOpts) {
   return renderAnnual(card, o.rangeStart, o.rangeEnd, h.set, {
-    ...o, mode: undefined, freqs: h.freqs, freqsRaw: h.freqsRaw, days: h.days,
+    ...o, freqs: h.freqs, freqsRaw: h.freqsRaw, days: h.days,
     ...(h.kind === "measure" ? { entries: h.entries, monthGoals: h.monthGoals, unit: h.unit } : {}),
   }, true);
 }
@@ -110,60 +112,63 @@ export function renderCompact(parent: HTMLElement, h: Habit, o: CompactOpts) {
   const card = parent.createDiv({ cls: "hg-card hg-compact" + (isM ? " is-measure" : "") });
   if (o.color) card.style.setProperty("--hg-on", o.color);
 
-  const isCur = o.isCurrent !== false;
-  const rs = o.rangeStart ? fmt(o.rangeStart) : "0000-00-00", re = o.rangeEnd ? fmt(o.rangeEnd) : "9999-99-99";
-  const inRange = (ds: string) => ds >= rs && ds <= re;
-  let ref = o.refDate || today;
-  if (!isCur) {
-    let last = "";
-    for (const ds of (h.kind === "measure" ? [...h.entries].filter(([, v]) => v > 0).map(([d]) => d) : h.set)) if (inRange(ds) && ds > last) last = ds;
-    if (last) ref = toDate(last);
-  }
-  const refKey = monthKey(ref), refMonth = ref.getMonth() + 1;
-  const fOf = (g: Record<string, number>) => { const f = goalForMonth(g, refKey); return f > 0 && f < 7 ? Math.round(f) : 0; };
-  let chip = "", chipDone = false, doneToday: boolean;
-  if (h.kind === "measure") {
-    const goals = h.monthGoals;
-    const hit = (ds: string, v: number) => v > 0 && v >= goalForMonth(goals, ds.slice(0, 7));
-    doneToday = hit(todayStr, h.entries.get(todayStr) || 0);
-    const curGoal = goalForMonth(goals, refKey);
-    const freq = isCur ? freqOfWeek(h.freqs, weekStartOf(today, weekStart)) : fOf(h.freqs);
-    if (isCur) {
-      let weekCount = 0;
-      const wk = fmt(weekStartOf(today, weekStart));
-      for (const [ds, v] of h.entries) if (hit(ds, v) && fmt(weekStartOf(toDate(ds), weekStart)) === wk) weekCount++;
-      chipDone = !!freq && weekCount >= freq;
+  if (!h.period) {
+    card.addClass("hg-summary");
+    const head = card.createDiv({ cls: "hg-summary-head" });
+    const title = head.createEl("button", { cls: "hg-head-open", attr: { type: "button", "aria-label": th($ => $.habit.open, { name: h.name }) } });
+    setIcon(title.createSpan({ cls: "hg-symbol" }), isM ? "chart-no-axes-column" : h.isItems ? "list-checks" : "circle-check");
+    title.createSpan({ text: h.name });
+    setIcon(title.createSpan({ cls: "hg-arrow" }), "chevron-right");
+    stopEditorGrab(card);
+    card.addEventListener("click", e => {
+      const target = e.target as HTMLElement;
+      if (target.closest(".hg-quick") || (!Platform.isMobile && target.closest(".hg-annual"))) return;
+      void o.onOpen?.();
+    });
+    if (o.isCurrent !== false) quickAction(head, h.name, {
+      onToggle: o.onToggle, onValue: o.onValue, measure: isM, entries: isM ? h.entries : undefined,
+      itemsOf: h.isItems ? ds => h.items?.get(ds) ?? [] : null,
+    }, todayStr, doneOf(h, todayStr));
+    compactGrid(card, h, o);
+    const foot = card.createDiv({ cls: "hg-metrics" });
+    const ref = o.refDate ?? today;
+    const start = weekStartOf(ref, weekStart);
+    let streak = 0, count = 0;
+    for (let d = doneOf(h, fmt(ref)) ? ref : addDays(ref, -1); doneOf(h, fmt(d)); d = addDays(d, -1)) streak++;
+    for (let i = 0; i < 7; i++) {
+      const ds = fmt(addDays(start, i));
+      if (ds <= todayStr && doneOf(h, ds)) count++;
     }
-    const hasRec = [...h.entries].some(([ds, v]) => v > 0 && inRange(ds));
-    if (curGoal && (isCur || hasRec)) chip = monthlyAmountGoal(monthName(refMonth), fmtQty(curGoal, h.unit), freq) + (chipDone ? " ✓" : "");
-    else if (isCur) chip = th($ => $.goals.none);
-  } else {
-    doneToday = h.set.has(todayStr);
-    if (!h.period) {
-      const goal = isCur ? freqOfWeek(h.freqs, weekStartOf(today, weekStart)) : fOf(h.freqs);
-      if (isCur) {
-        const wc = weekCounts(h.set, weekStart).get(fmt(weekStartOf(today, weekStart))) || 0;
-        chipDone = !!goal && wc >= goal;
+    const metric = (icon: string, text: string, label: string) => {
+      const badge = foot.createSpan({ cls: "hg-badge", attr: { "aria-label": `${label}: ${text}` } });
+      setIcon(badge.createSpan(), icon);
+      badge.createSpan({ text });
+    };
+    metric("flame", `${streak} ${th($ => $.units.days)}`, th($ => $.stats.streak));
+    metric("target", th($ => $.dashboard.weekGoal, { done: count, total: weekTargetOf(h, start) }), th($ => $.goals.weeklyGoal));
+    if (o.showTotal !== false) {
+      const from = fmt(o.rangeStart), to = fmt(o.rangeEnd);
+      let total = 0;
+      if (isM) {
+        for (const [ds, value] of h.entries) if (ds >= from && ds <= to) total += value;
+      } else {
+        for (const ds of h.set) if (ds >= from && ds <= to) total++;
       }
-      const hasRec = [...h.set].some(inRange);
-      const sch = scheduleAt(h.freqsRaw, h.days, refKey);
-      if (goal && (isCur || hasRec)) chip = (sch && sch.days ? th($ => $.goals.monthWeekdays, { month: monthName(refMonth), weekdays: daysLabel(sch.days) }) : th($ => $.goals.monthWeekly, { month: monthName(refMonth), count: goal })) + (chipDone ? " ✓" : "");
-      else if (isCur) chip = th($ => $.goals.daily);
-      else if (hasRec) chip = th($ => $.goals.daily);
+      foot.createSpan({ cls: "hg-ctotal", text: isM ? fmtQty(total, h.unit) : th($ => $.stats.recordCount, { count: total }) });
     }
+    return card;
   }
-
+  const doneToday = h.set.has(todayStr);
   const head = card.createDiv({ cls: "hg-head hg-head-open" });
   const title = head.createDiv({ cls: "hg-title" });
   makeColorDot(title, doneToday, o.onColor);
   title.createSpan({ cls: "hg-name", text: h.name });
   const right = head.createDiv({ cls: "hg-headright" });
-  const chipEl = (chip || (!isM && h.period)) ? right.createSpan({ cls: "hg-goal" + (chipDone ? " is-done" : ""), text: chip }) : null;
-  const chipAct = (!isM && h.period) ? (o.onPeriod ? (evt: MouseEvent) => o.onPeriod?.(evt) : null) : (o.onGoals ? () => o.onGoals?.(ref.getFullYear()) : null);
-  if (chipAct && chipEl) {
+  const chipEl = right.createSpan({ cls: "hg-goal" });
+  if (o.onPeriod) {
     chipEl.addClass("is-clickable");
-    chipEl.setAttr("aria-label", (!isM && h.period) ? th($ => $.challenge.changeDuration) : th($ => $.goals.settings));
-    chipEl.addEventListener("click", (evt: MouseEvent) => { evt.stopPropagation(); void chipAct(evt); });
+    chipEl.setAttr("aria-label", th($ => $.challenge.changeDuration));
+    chipEl.addEventListener("click", evt => { evt.stopPropagation(); void o.onPeriod?.(evt); });
     stopEditorGrab(chipEl);
   }
   if (o.onMore) cardButton(right, "hg-more hg-more-lg", th($ => $.ui.habitMenu), o.onMore, "⋯");
@@ -172,8 +177,7 @@ export function renderCompact(parent: HTMLElement, h: Habit, o: CompactOpts) {
   head.addEventListener("click", () => { void o.onOpen?.(); });
   stopEditorGrab(head);
 
-  let footer: string | undefined;
-  if (!isM && h.period) {
+  {
     const r = compactChallengeBody(card, h, o);
     chipEl?.setText(r.finished ? th($ => $.challenge.completedDays, { count: r.days }) : r.notStarted ? th($ => $.challenge.notStarted, { count: r.days }) : th($ => $.challenge.daysRemaining, { duration: r.days, count: r.left }));
     if (r.finished) chipEl?.addClass("is-done");
@@ -185,20 +189,7 @@ export function renderCompact(parent: HTMLElement, h: Habit, o: CompactOpts) {
       if (o.onExtend) { b(th($ => $.challenge.addThirtyDays), () => { void o.onExtend?.(30); }); b(th($ => $.challenge.continueIndefinitely), () => { void o.onExtend?.(0); }); }
       if (o.onArchive) b(th($ => $.archive.action), () => { void o.onArchive?.(); });
     }
-  } else {
-    compactGrid(card, h, o);
-    const rsStr = fmt(o.rangeStart), reStr = fmt(o.rangeEnd);
-    if (isM) {
-      let sum = 0;
-      for (const [ds, v] of h.entries) if (ds >= rsStr && ds <= reStr) sum += v;
-      footer = `${o.rangeText ?? ""} ${fmtQty(sum, h.unit)}`;
-    } else {
-      let n = 0;
-      for (const ds of h.set) if (ds >= rsStr && ds <= reStr) n++;
-      footer = o.rangeText ? th($ => $.stats.rangeCount, { range: o.rangeText, count: n }) : th($ => $.stats.recordCount, { count: n });
-    }
   }
-  if (footer) card.createDiv({ cls: "hg-ctotal", text: footer });
   return card;
 }
 

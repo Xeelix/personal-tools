@@ -18,7 +18,6 @@ const ru = {
     action: "Архивировать",
   },
   calendar: {
-    overview: "К обзору",
 
     pickMonth: "Месяц",
     pickYear: "Год",
@@ -163,7 +162,9 @@ const ru = {
     title: "Календарь привычек",
     emptyRecords: "Привычек пока нет.",
     emptyActive: "Нет активных привычек.",
-    newHabit: "＋ Новая привычка",
+    weekGoal: "{{done}} из {{total}} за неделю",
+    showTotal: "Показывать итог за период",
+    newHabit: "Новая привычка",
     list: "Список",
   },
   error: {
@@ -267,7 +268,6 @@ const ru = {
     dateWeekdayWithItems: "{{day}}.{{month}} ({{weekday}}) · {{status}} · {{items}}",
     dateAmount: "{{day}}.{{month}} · {{amount}}",
     dateStatus: "{{day}}.{{month}} · {{status}}",
-    logPast: "Отметить прошлые дни",
     title: "Отметить привычки",
     saved: "Запись за {{day}}.{{month}} сохранена",
     deleteDay: "Удалить запись за день",

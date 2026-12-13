@@ -313,9 +313,3 @@
   min-height: var(--cc, 22px);
   line-height: var(--cc, 22px);
 }
-
-.hg-rbar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}

@@ -12,9 +12,11 @@ export function bindGridCheck(cell: HTMLElement, ds: string, toggle: CardOpts["o
     cell.setAttr("aria-busy", "true");
     cell.removeClass("is-rest");
     cell.toggleClass("is-on", !on);
+    if (cell.hasAttribute("aria-pressed")) cell.setAttr("aria-pressed", String(!on));
     void toggle(ds, !on).then(saved => {
       if (saved) return;
       cell.toggleClass("is-on", on);
+      if (cell.hasAttribute("aria-pressed")) cell.setAttr("aria-pressed", String(on));
       cell.toggleClass("is-rest", rest);
       cell.removeAttribute("aria-busy");
     });
@@ -60,4 +62,19 @@ export function makeColorDot(title: HTMLElement, done: boolean, onColor: Cb<[Mou
 // Keep Live Preview clicks from reaching the editor and opening the code block.
 export function stopEditorGrab(el: HTMLElement) {
   el.addEventListener("mousedown", (e: MouseEvent) => e.stopPropagation());
+}
+
+export function quickAction(head: HTMLElement, name: string, o: CardOpts, todayStr: string, done: boolean) {
+  if (o.onToggle || o.onValue) {
+    const check = head.createEl("button", { cls: "hg-quick", attr: { type: "button", "aria-label": `${name} · ${th($ => $.calendar.today)}` } });
+    stopEditorGrab(check);
+    check.toggleClass("is-on", done);
+    setIcon(check, o.measure ? "plus" : "check");
+    if (o.measure) check.addEventListener("click", () => { void o.onValue?.(todayStr, o.entries?.get(todayStr) || 0); });
+    else {
+      check.setAttr("aria-pressed", String(done));
+      if (o.itemsOf && done) setIcon(check, "list-checks");
+      bindGridCheck(check, todayStr, o.onToggle);
+    }
+  }
 }

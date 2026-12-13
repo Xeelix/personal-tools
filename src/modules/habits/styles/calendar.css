@@ -55,35 +55,11 @@
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--hg-on) 70%, transparent);
 }
 
-/* Year, month and week switch */
+/* Calendar summary */
 .hg-barright {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-
-.hg-tabs {
-  display: flex;
-  background: var(--background-secondary);
-  border-radius: 8px;
-  padding: 2px;
-  font-size: 0.78em;
-}
-
-.hg-tab {
-  padding: 3px 10px;
-  border-radius: 6px;
-  color: var(--text-muted);
-  cursor: pointer;
-  user-select: none;
-}
-
-.hg-tab.is-on {
-  background: var(--background-primary);
-  color: var(--text-normal);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
-  cursor: default;
 }
 
 /* Month calendar */
@@ -102,7 +78,7 @@
 
 .hg-cal-cell {
   position: relative;
-  aspect-ratio: 1 / 0.82;
+  min-width: 0;
   border-radius: 10px;
   background: var(--hg-off);
   padding: 5px 6px;
@@ -110,7 +86,7 @@
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
-  min-height: 40px;
+  min-height: 46px;
 }
 
 .hg-cal-num {
@@ -195,79 +171,6 @@
   filter: brightness(0.97);
 }
 
-/* Weekly strip */
-.hg-wrows {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.hg-wrow {
-  display: grid;
-  grid-template-columns: 56px 1fr 84px;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.88em;
-  border-radius: 8px;
-}
-
-.hg-wrow.is-clickable {
-  cursor: pointer;
-}
-
-.hg-wrow-day {
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.hg-wrow-dow {
-  color: var(--text-normal);
-  font-weight: 650;
-}
-
-.hg-wrow.is-today .hg-wrow-day {
-  color: var(--hg-on);
-}
-
-.hg-wrow-track {
-  position: relative;
-  height: 22px;
-  border-radius: 7px;
-  background: var(--hg-off);
-  overflow: hidden;
-}
-
-.hg-wrow-fill {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--hg-on) 45%, transparent);
-}
-
-.hg-wrow-fill.is-on {
-  background: var(--hg-on);
-}
-
-.hg-wrow-goal {
-  position: absolute;
-  top: -2px;
-  bottom: -2px;
-  border-left: 1.5px dashed color-mix(in srgb, var(--hg-on) 80%, transparent);
-}
-
-.hg-wrow-val {
-  text-align: right;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.hg-wrow.is-future {
-  opacity: 0.45;
-}
-
 @container habits (width <= 480px) {
   .hg-barright .hg-yearsum {
     display: none;
@@ -332,4 +235,38 @@
 .hg-months.is-folded .hg-mrow,
 .hg-months.is-folded .hg-empty {
   display: none;
+}
+
+.hg-cal-cell:not(.has-items) {
+  justify-content: center;
+  align-items: center;
+  padding: 3px;
+}
+
+.hg-cal-cell:not(.has-items) .hg-cal-num {
+  align-self: center;
+  font-size: var(--font-ui-small);
+  background: none;
+}
+
+.hg-cal-cell:not(.has-items) .hg-cal-val {
+  font-size: var(--font-ui-smaller);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hg-yearbar {
+  flex-wrap: wrap;
+}
+
+@container habits (width <= 480px) {
+  .hg-cal {
+    gap: 3px;
+  }
+
+  .hg-yearbar .hg-yearnav {
+    flex-wrap: wrap;
+  }
 }

@@ -10,7 +10,7 @@ Create a check-off habit named Walk in **PT → Habits**. Tap a cell to record a
 
 ## Year at a glance
 
-Select a month name to enlarge its days. Return with **Overview** or Escape. Hover or focus a day to see its date and status below the grid. Use the arrow keys to move and Enter or Space to activate a day. Narrow cards show two half-years, one above the other.
+Use **+ New habit** at the top or **+** on a phone. Open **⋯** for the archive and period totals. Each year fits in a single grid. Use the check button for today or open a card for the monthly calendar. Select a month name in the detailed chart to change the calendar below. Desktop users can also edit days directly in the year grid.
 
 ## Choose a format
 

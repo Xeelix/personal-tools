@@ -16,7 +16,6 @@ const en = {
     action: "Archive",
   },
   calendar: {
-    overview: "Overview",
 
     pickMonth: "Month",
     pickYear: "Year",
@@ -145,7 +144,9 @@ const en = {
     title: "Habits Dashboard",
     emptyRecords: "No habits yet.",
     emptyActive: "No active habits.",
-    newHabit: "＋ New habit",
+    weekGoal: "{{done}} of {{total}} this week",
+    showTotal: "Show period total",
+    newHabit: "New habit",
     list: "List",
   },
   error: {
@@ -239,7 +240,6 @@ const en = {
     dateWeekdayWithItems: "{{day}}.{{month}} ({{weekday}}) · {{status}} · {{items}}",
     dateAmount: "{{day}}.{{month}} · {{amount}}",
     dateStatus: "{{day}}.{{month}} · {{status}}",
-    logPast: "Log past days",
     title: "Log habits",
     saved: "Saved {{day}}.{{month}}",
     deleteDay: "Delete this day's record",
