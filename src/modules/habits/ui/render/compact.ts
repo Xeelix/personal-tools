@@ -1,3 +1,4 @@
+import { renderAnnual } from "./annual";
 import type { CompactOpts, Habit } from "../../domain/types";
 import { layoutCalendar, markDateFocus } from "./dateFocus";
 import { WEEK_MS } from "../../domain/constants";
@@ -5,69 +6,13 @@ import { dateParts, dateLabel, dayName, monthName, monthlyAmountGoal, th } from 
 import { addDays, fmt, monthKey, toDate, weekStartOf } from "../../domain/dates";
 import { daysLabel, fmtQty } from "../../domain/format";
 import { freqOfWeek, goalForMonth, isSchedDay, scheduleAt, weekCounts } from "../../domain/stats";
-import { cardButton, bindGridCheck, enableHorizontalScroll, makeColorDot, stopEditorGrab } from "../controls";
+import { cardButton, bindGridCheck, makeColorDot, stopEditorGrab } from "../controls";
 
 export function compactGrid(card: HTMLElement, h: Habit, o: CompactOpts) {
-  const { today, weekStart } = o;
-  const todayStr = fmt(today);
-  const rs = o.rangeStart, re = o.rangeEnd;
-  const rsStr = fmt(rs), reStr = fmt(re);
-  const isM = h.kind === "measure";
-  const goals = h.kind === "measure" ? h.monthGoals : {};
-  const counts = isM ? null : weekCounts(h.set, weekStart);
-  const first = weekStartOf(rs, weekStart);
-  const nWeeks = Math.round((weekStartOf(re, weekStart).getTime() - first.getTime()) / WEEK_MS) + 1;
-
-  const scroll = card.createDiv({ cls: `hg-scroll is-year hg-cg hg-cg-${o.mode}` });
-  if (o.gridKey) scroll.dataset.hgGrid = o.gridKey;
-  const grid = scroll.createDiv({ cls: "hg-grid" });
-  const labels = grid.createDiv({ cls: "hg-col hg-labels" });
-  labels.createDiv({ cls: "hg-month" });
-  for (let i = 0; i < 7; i++) labels.createDiv({ cls: "hg-daylabel", text: i % 2 === 0 ? dayName((weekStart + i) % 7) : "" });
-
-  let prevMonth = -1;
-  for (let w = 0; w < nWeeks; w++) {
-    const top = addDays(first, w * 7);
-    const wf = isM ? 0 : freqOfWeek(h.freqs, top);
-    const weekHit = wf > 0 && ((counts?.get(fmt(top))) || 0) >= wf;
-    const col = grid.createDiv({ cls: "hg-col" + (weekHit ? " is-week-done" : "") });
-    const month = col.createDiv({ cls: "hg-month" });
-    const mEnd = addDays(top, 6);
-    if (mEnd.getMonth() !== prevMonth) {
-      if (mEnd >= rs && mEnd <= addDays(re, 6)) month.setText(monthName(mEnd.getMonth() + 1));
-      prevMonth = mEnd.getMonth();
-    }
-    for (let i = 0; i < 7; i++) {
-      const date = addDays(top, i);
-      const ds = fmt(date);
-      const cell = col.createDiv({ cls: "hg-cell" });
-      if (!isM && isSchedDay(h.freqsRaw, h.days, date, today, weekStart)) cell.addClass("is-sched");
-      if (ds < rsStr || ds > reStr) { cell.addClass("is-outside"); continue; }
-      markDateFocus(cell, ds, o.focusDay);
-      if (ds > todayStr) { cell.addClass("is-planned"); continue; }
-      if (isM) {
-        const v = h.kind === "measure" ? h.entries.get(ds) || 0 : 0;
-        const g = goalForMonth(goals, ds.slice(0, 7));
-        if (v > 0) {
-          cell.addClass("is-level");
-          cell.style.setProperty("--hg-level", `${g ? Math.round(34 + 66 * Math.min(1, v / g)) : 100}%`);
-        }
-        cell.setAttr("aria-label", o.cellLabel ? o.cellLabel(ds, v) : th($ => $.record.dateStatus, { ...dateParts(date), status: v ? fmtQty(v, h.kind === "measure" ? h.unit : "") : th($ => $.record.notLogged) }));
-        if (o.onValue) { cell.addClass("is-clickable"); cell.addEventListener("click", () => { void o.onValue?.(ds, v); }); }
-      } else {
-        const on = h.set.has(ds);
-        if (on) cell.addClass("is-on");
-        else if (weekHit) cell.addClass("is-rest");
-        bindGridCheck(cell, ds, o.onToggle);
-        cell.setAttr("aria-label", th($ => $.record.dateStatus, { ...dateParts(date), status: on ? th($ => $.record.done) : weekHit ? th($ => $.goals.weeklyReached) : th($ => $.record.notLogged) }));
-      }
-      if (ds === todayStr) cell.addClass("is-today");
-    }
-  }
-  enableHorizontalScroll(scroll);
-  stopEditorGrab(scroll);
-  layoutCalendar(scroll, o.mode === "half" ? "end" : "today", o.gridScroll);
-  return scroll;
+  return renderAnnual(card, o.rangeStart, o.rangeEnd, h.set, {
+    ...o, mode: undefined, freqs: h.freqs, freqsRaw: h.freqsRaw, days: h.days,
+    ...(h.kind === "measure" ? { entries: h.entries, monthGoals: h.monthGoals, unit: h.unit } : {}),
+  }, true);
 }
 
 export function compactChallengeBody(card: HTMLElement, h: Habit, o: CompactOpts) {
@@ -97,7 +42,7 @@ export function compactChallengeBody(card: HTMLElement, h: Habit, o: CompactOpts
   const grid = scroll.createDiv({ cls: "hg-grid" });
   const labels = grid.createDiv({ cls: "hg-col hg-labels" });
   labels.createDiv({ cls: "hg-month" });
-  for (let i = 0; i < 7; i++) labels.createDiv({ cls: "hg-daylabel", text: i % 2 === 0 ? dayName((weekStart + i) % 7) : "" });
+  for (let i = 0; i < 7; i++) labels.createDiv({ cls: "hg-daylabel", text: dayName((weekStart + i) % 7) });
   const first = weekStartOf(startD, weekStart);
   const nWeeks = Math.round((weekStartOf(endD, weekStart).getTime() - first.getTime()) / WEEK_MS) + 1;
   const counts = weekCounts(set, weekStart);
@@ -126,7 +71,6 @@ export function compactChallengeBody(card: HTMLElement, h: Habit, o: CompactOpts
       if (ds <= todayStr) bindGridCheck(cell, ds, o.onToggle);
     }
   }
-  enableHorizontalScroll(scroll);
   stopEditorGrab(scroll);
 
   if (days <= 120) {

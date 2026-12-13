@@ -18,6 +18,7 @@ const ru = {
     action: "Архивировать",
   },
   calendar: {
+    overview: "К обзору",
 
     pickMonth: "Месяц",
     pickYear: "Год",

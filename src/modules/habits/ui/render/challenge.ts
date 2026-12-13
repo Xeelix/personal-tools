@@ -2,7 +2,7 @@ import type { CardOpts } from "../../domain/types";
 import { dateParts, monthName, dateLabel, dayName, th } from "../../locale";
 import { addDays, fmt, toDate, weekStartOf } from "../../domain/dates";
 import { computeStats, freqOfWeek, isSchedDay, weekCounts } from "../../domain/stats";
-import { addMoreButton, bindGridCheck, enableHorizontalScroll, makeColorDot, stopEditorGrab } from "../controls";
+import { addMoreButton, bindGridCheck, makeColorDot, stopEditorGrab } from "../controls";
 import { layoutCalendar } from "./dateFocus";
 import { renderWeekTop } from "./weekTop";
 
@@ -86,7 +86,7 @@ export function renderChallenge(parent: HTMLElement, name: string, set: Set<stri
   const grid = scroll.createDiv({ cls: "hg-grid" });
   const labels = grid.createDiv({ cls: "hg-col hg-labels" });
   labels.createDiv({ cls: "hg-month" });
-  for (let i = 0; i < 7; i++) labels.createDiv({ cls: "hg-daylabel", text: i % 2 === 0 ? dayName((weekStart + i) % 7) : "" });
+  for (let i = 0; i < 7; i++) labels.createDiv({ cls: "hg-daylabel", text: dayName((weekStart + i) % 7) });
   const first = weekStartOf(startD, weekStart);
   const nWeeks = Math.round((weekStartOf(endD, weekStart).getTime() - first.getTime()) / (7 * 86400000)) + 1;
   const counts = weekCounts(set, weekStart);
@@ -115,7 +115,6 @@ export function renderChallenge(parent: HTMLElement, name: string, set: Set<stri
       if (ds <= todayStr) bindGridCheck(cell, ds, opts.onToggle);
     }
   }
-  enableHorizontalScroll(scroll);
   stopEditorGrab(scroll);
   layoutCalendar(scroll, "today");
   return card;

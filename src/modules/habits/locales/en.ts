@@ -16,6 +16,7 @@ const en = {
     action: "Archive",
   },
   calendar: {
+    overview: "Overview",
 
     pickMonth: "Month",
     pickYear: "Year",

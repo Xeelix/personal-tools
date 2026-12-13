@@ -60,7 +60,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The half-year grid scrolls; the year grid fits the card */
+/* Challenge timelines use native scrolling */
 .hg-scroll.hg-cg-half {
   --hg-cell: 14px;
   --hg-gap: 4px;
@@ -77,25 +77,6 @@
   width: 14px;
   min-width: 14px;
   max-width: 14px;
-}
-
-.hg-scroll.hg-cg-year {
-  --hg-cell: 8px;
-  --hg-gap: 2px;
-}
-
-.hg-scroll.hg-cg-year .hg-col:not(.hg-labels) {
-  flex: 1 1 0;
-  min-width: 8px;
-  max-width: 14px;
-}
-
-.hg-scroll.hg-cg-year .hg-month {
-  font-size: 8px;
-}
-
-.hg-scroll.hg-cg-year .hg-daylabel {
-  font-size: 8px;
 }
 
 /* Challenge summary */

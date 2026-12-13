@@ -121,6 +121,7 @@ export interface CardOpts {
   focusDay?: DateStr;
   gridScroll?: number;
   gridKey?: string;
+  annualMonths?: Map<string, string>;
   goalsFolded?: boolean;
   onColor?: Cb<[MouseEvent]>;
   onMore?: Cb<[MouseEvent]>;

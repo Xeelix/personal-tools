@@ -8,6 +8,10 @@ Create a check-off habit named Walk in **PT → Habits**. Tap a cell to record a
 
 **More options** contains the start date and routine. For checkmarks and action lists, set a duration here to start a challenge.
 
+## Year at a glance
+
+Select a month name to enlarge its days. Return with **Overview** or Escape. Hover or focus a day to see its date and status below the grid. Use the arrow keys to move and Enter or Space to activate a day. Narrow cards show two half-years, one above the other.
+
 ## Choose a format
 
 - A checkmark records whether something happened.

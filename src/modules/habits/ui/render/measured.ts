@@ -1,10 +1,10 @@
+import { renderAnnual } from "./annual";
 import type { CardOpts } from "../../domain/types";
-import { dateParts, dayName, monthName, monthlyAmountGoal, th, unitLabel } from "../../locale";
+import { monthName, monthlyAmountGoal, th, unitLabel } from "../../locale";
 import { addDays, fmt, monthKey, pad, toDate, weekMonthKey, weekStartOf } from "../../domain/dates";
 import { daysLabel, fmtDur, fmtNum, fmtQty } from "../../domain/format";
-import { freqOfWeek, goalForMonth, isSchedDay, scheduleAt } from "../../domain/stats";
-import { addMoreButton, enableHorizontalScroll, makeColorDot, stopEditorGrab } from "../controls";
-import { layoutCalendar } from "./dateFocus";
+import { freqOfWeek, goalForMonth, scheduleAt } from "../../domain/stats";
+import { addMoreButton, makeColorDot, stopEditorGrab } from "../controls";
 import { renderWeekTop } from "./weekTop";
 import { modeTabs, renderPeriodView } from "./periodView";
 import { UNIT_HOURS } from "../../domain/constants";
@@ -117,48 +117,7 @@ export function renderMeasured(parent: HTMLElement, name: string, entries: Map<s
   right.createSpan({ cls: "hg-yearsum", text: th($ => $.stats.yearAmount, { year, amount: fmtQty(ySum, unit) }) });
   if (opts.onMode) modeTabs(right, "year", opts.onMode);
 
-  const scroll = card.createDiv({ cls: "hg-scroll is-year" });
-  const grid = scroll.createDiv({ cls: "hg-grid" });
-  const labels = grid.createDiv({ cls: "hg-col hg-labels" });
-  labels.createDiv({ cls: "hg-month" });
-  for (let i = 0; i < 7; i++) labels.createDiv({ cls: "hg-daylabel", text: i % 2 === 0 ? dayName((weekStart + i) % 7) : "" });
-
-  const start = weekStartOf(new Date(year, 0, 1), weekStart);
-  const weeks = Math.round((weekStartOf(new Date(year, 11, 31), weekStart).getTime() - start.getTime()) / (7 * 86400000)) + 1;
-  let prevMonth = -1;
-  for (let w = 0; w < weeks; w++) {
-    const top = addDays(start, w * 7);
-    const col = grid.createDiv({ cls: "hg-col" });
-    const month = col.createDiv({ cls: "hg-month" });
-    const end = addDays(top, 6);
-    if (end.getMonth() !== prevMonth) {
-      if (end.getFullYear() === year) month.setText(monthName(end.getMonth() + 1));
-      prevMonth = end.getMonth();
-    }
-    for (let i = 0; i < 7; i++) {
-      const date = addDays(top, i);
-      const ds = fmt(date);
-      const cell = col.createDiv({ cls: "hg-cell" });
-      if (isSchedDay(opts.freqsRaw, opts.days, date, today, weekStart)) cell.addClass("is-sched");
-      if (date.getFullYear() !== year) { cell.addClass("is-outside"); continue; }
-      const v = entries.get(ds) || 0;
-      const g = goalForMonth(goals, ds.slice(0, 7));
-      if (ds > todayStr) { cell.addClass("is-planned"); continue; }
-      if (v > 0) {
-        cell.addClass("is-level");
-        cell.style.setProperty("--hg-level", `${g ? Math.round(34 + 66 * Math.min(1, v / g)) : 100}%`);
-      }
-      if (ds === todayStr) cell.addClass("is-today");
-      const details = { ...dateParts(date), amount: v ? fmtQty(v, unit) : th($ => $.record.notLogged) };
-      cell.setAttr("aria-label", g ? th($ => $.record.amountWithGoal, { ...details, goal: fmtQty(g, unit) }) : th($ => $.record.dateAmount, details));
-      if (opts.onValue) {
-        cell.addClass("is-clickable");
-        cell.addEventListener("click", () => { void opts.onValue?.(ds, v); });
-      }
-    }
-  }
-  enableHorizontalScroll(scroll);
-  stopEditorGrab(scroll);
+  renderAnnual(card, new Date(year, 0, 1), new Date(year, 11, 31), new Set(), { ...opts, entries, unit });
 
   const table = card.createDiv({ cls: "hg-months" });
   const tbar = table.createDiv({ cls: "hg-mtitle" });
@@ -235,6 +194,5 @@ export function renderMeasured(parent: HTMLElement, name: string, entries: Map<s
   }
   if (!rows) table.createDiv({ cls: "hg-empty", text: th($ => $.stats.emptyYear, { year }) });
 
-  layoutCalendar(scroll, year === today.getFullYear() ? "today" : "start");
   return card;
 }

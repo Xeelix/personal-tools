@@ -5,7 +5,6 @@ export const gridKey = (name: string, start: Date, end: Date) => JSON.stringify(
 export function layoutCalendar(scroll: HTMLElement, position: "today" | "start" | "end" | "today-or-end", previous?: number) {
   scroll.win.requestAnimationFrame(() => {
     if (!scroll.isConnected) return;
-    scroll.toggleClass("is-overflow", scroll.scrollWidth > scroll.clientWidth + 1);
     if (positionDateFocus(scroll, previous) || previous !== undefined) return;
     const today = scroll.querySelector(".is-today")?.parentElement;
     if (position === "start") scroll.scrollLeft = 0;
