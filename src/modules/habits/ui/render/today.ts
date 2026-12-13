@@ -116,8 +116,12 @@ export function renderTodayBar(parent: HTMLElement, habits: Habit[], today: Date
   const summary = head.createDiv({ cls: "hg-todaycount" });
   summary.createSpan({ cls: "hg-wkcaption", text: th($ => $.today.summary) });
   const ring = summary.createSpan({ cls: "hg-wkring", attr: { "aria-hidden": "true" } });
-  ring.style.setProperty("--hg-completed", `${due ? 100 * done / due : 0}%`);
-  summary.createSpan({ text: progress(done, due) });
+  const count = summary.createSpan();
+  const updateSummary = () => {
+    ring.style.setProperty("--hg-completed", `${due ? 100 * done / due : 0}%`);
+    count.setText(progress(done, due));
+  };
+  updateSummary();
   if (opts.onCollapse) addFold(head, opts);
   if (opts.collapsed) return;
   if (!rows.length) { body.createSpan({ cls: "hg-todayempty", text: th($ => $.today.emptyWeek) }); return; }
@@ -131,18 +135,28 @@ export function renderTodayBar(parent: HTMLElement, habits: Habit[], today: Date
     day.createSpan({ cls: "hg-wkdate", text: String(d.getDate()) });
   }
   header.createSpan({ cls: "hg-wkcorner hg-wkgoal", text: th($ => $.today.goal) });
-  for (const { h, cells, target, achieved } of rows) {
+  for (const { h, cells, target, achieved: initial } of rows) {
+    let achieved = initial;
     const row = grid.createDiv({ cls: "hg-wkrow" });
     const color = opts.colorOf(h);
     if (color) row.style.setProperty("--hg-on", color);
     const name = row.createDiv({ cls: "hg-wkname" });
     setIcon(name.createSpan(), h.kind === "measure" ? "gauge" : h.isItems ? "list-checks" : "circle-check");
     name.createSpan({ text: h.name });
+    const goal = createSpan({ cls: "hg-wkgoal" });
+    const buttons: HTMLButtonElement[] = [];
+    const updateGoal = () => {
+      goal.setText(progress(achieved, target));
+      goal.toggleClass("is-done", achieved >= target);
+      if (achieved >= target) goal.setAttr("aria-label", th($ => $.goals.weeklyReached));
+      else goal.removeAttribute("aria-label");
+      cells.forEach((c, i) => buttons[i].toggleClass("is-rest", c.state === "none" && (!c.due || achieved >= target)));
+    };
     for (const c of cells) {
       const open = c.state !== "future" && c.state !== "off";
       const cell = row.createEl("button", { cls: `hg-wkcell is-${c.state}`, attr: { type: "button", "data-date": c.ds } });
       if (c.ds === todayStr) cell.addClass("is-todaycell");
-      if (c.state === "none" && (!c.due || achieved >= target)) cell.addClass("is-rest");
+      buttons.push(cell);
       cell.disabled = !open;
       const marker = cell.createSpan({ cls: "hg-wkmark" });
       const value = c.text || (c.n ? `✓ ${c.n}` : "");
@@ -154,14 +168,36 @@ export function renderTodayBar(parent: HTMLElement, habits: Habit[], today: Date
       if (!open) continue;
       setTooltip(cell, label);
       cell.setAttr("aria-pressed", String(c.state === "on"));
+      // Only the local projection changes before the guarded Markdown write succeeds.
+      const paint = (on: boolean) => {
+        const before = Math.min(target, achieved);
+        c.state = on ? "on" : "none";
+        achieved += on ? 1 : -1;
+        done += Math.min(target, achieved) - before;
+        cell.toggleClass("is-on", on);
+        cell.toggleClass("is-none", !on);
+        cell.setAttr("aria-pressed", String(on));
+        marker.empty();
+        if (on) setIcon(marker, "check");
+        updateGoal();
+        updateSummary();
+      };
       cell.onclick = () => {
+        if (cell.hasAttribute("aria-busy")) return;
         if (h.kind !== "check") void opts.onValue(h, c.ds);
         else if (h.isItems && c.state === "on" && opts.onItems) void opts.onItems(h, c.ds);
-        else void opts.onCheck(h, c.ds);
+        else {
+          const wasOn = c.state === "on";
+          cell.setAttr("aria-busy", "true");
+          paint(!wasOn);
+          void opts.onCheck(h, c.ds).then(saved => {
+            if (!saved) { paint(wasOn); cell.removeAttribute("aria-busy"); }
+          });
+        }
       };
       stopEditorGrab(cell);
     }
-    const goal = row.createSpan({ cls: "hg-wkgoal", text: progress(achieved, target) });
-    if (achieved >= target) { goal.addClass("is-done"); goal.setAttr("aria-label", th($ => $.goals.weeklyReached)); }
+    row.appendChild(goal);
+    updateGoal();
   }
 }

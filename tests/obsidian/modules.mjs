@@ -99,15 +99,42 @@ export async function verifyModules(ev, wait, today, locale, movePointer) {
     const note = await app.vault.create(${JSON.stringify(note)}, '\u0060\u0060\u0060habit\\nview: today\\n\u0060\u0060\u0060\\n');
     await app.workspace.getLeaf('tab').openFile(note, {state:{mode:'preview'}});
   })()`);
-  const item = `document.querySelector('.hg-wkcell[data-date="${today}"]')`;
-  await wait(`document.querySelector('.hg-todaybar')`);
+  const item = `[...document.querySelectorAll('.workspace-leaf.mod-active .hg-wkcell[data-date="${today}"]')].find(el => el.offsetWidth > 0)`;
+  await wait(item);
   assert.equal(await ev(`!!(${item}) && !document.querySelector('.hg-todaybar .hg-tabs')`), true, 'Weekly tracker without mode switch');
   const readDemo = `app.vault.adapter.read(${JSON.stringify(demo)})`;
-  await ev(`(${item}).click()`);
-  await wait(`(${item})?.classList.contains('is-on')`);
+  const feedback = await ev(`(() => {
+    const cell = ${item}, mark = cell.querySelector('.hg-wkmark');
+    const square = () => Math.abs(mark.offsetWidth - mark.offsetHeight) <= 1 && mark.offsetWidth >= 22;
+    const before = square();
+    cell.click();
+    return [before, !!mark.querySelector('svg'), square(), cell.getAttribute('aria-pressed')];
+  })()`);
+  assert.deepEqual(feedback, [true, true, true, 'true'], 'Square marker and immediate feedback');
+  await wait(`(${item})?.matches('.is-on:not([aria-busy])')`);
+  await wait(`(async () => (await ${readDemo}).includes('- [x] ${today}'))()`);
   const savedHabit = await ev(readDemo);
   assert.ok(savedHabit.includes(`- [x] ${today}`));
   assert.match(savedHabit, /Не менять этот текст\./);
+  // Two rapid taps during a rejected write must not race or leave a phantom check.
+  const rollback = await ev(`(async () => {
+    const cell = ${item}, original = app.vault.process;
+    const totals = () => cell.closest('.hg-todaybar').querySelector('.hg-todaycount').textContent;
+    const previous = totals();
+    let writes = 0;
+    try {
+      app.vault.process = async () => { writes++; throw new Error('test: refused habit write'); };
+      cell.click();
+      cell.click();
+      const unchecked = cell.getAttribute('aria-pressed') === 'false' && totals() !== previous;
+      const end = performance.now() + 1500;
+      while (cell.hasAttribute('aria-busy') && performance.now() < end) await new Promise(resolve => setTimeout(resolve, 5));
+      return [writes, unchecked, cell.getAttribute('aria-pressed'), totals() === previous];
+    } finally { app.vault.process = original; }
+  })()`);
+  assert.deepEqual(rollback, [1, true, 'true', true]);
+  await wait(`(${item})?.matches('.is-on:not([aria-busy])')`);
+  assert.equal(await ev(readDemo), savedHabit);
   assert.equal(await ev(journal), before);
 
   await ev(`${habits}.callback()`);

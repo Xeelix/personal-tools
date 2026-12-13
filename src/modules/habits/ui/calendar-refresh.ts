@@ -31,8 +31,8 @@ export class CalendarRefresh extends Component {
   private detach() {
     this.win.removeEventListener("focus", this.checkDay);
     this.win.clearTimeout(this.midnight);
-    this.win.clearTimeout(this.timer);
-    this.timer = this.midnight = undefined;
+    this.cancelScheduled();
+    this.midnight = undefined;
   }
 
   private checkDay = () => {
@@ -47,8 +47,13 @@ export class CalendarRefresh extends Component {
     this.midnight = this.win.setTimeout(this.checkDay, next.getTime() - now.getTime() + 50);
   }
 
-  schedule() {
+  cancelScheduled() {
     this.win.clearTimeout(this.timer);
+    this.timer = undefined;
+  }
+
+  schedule() {
+    this.cancelScheduled();
     this.timer = this.win.setTimeout(() => { this.timer = undefined; this.render(); }, 250);
   }
 }

@@ -49,6 +49,7 @@ export class HabitView extends MarkdownRenderChild {
   private seenDay = "";
   private chosenDay?: DateStr;
   private dateFocus?: string;
+  private checksInFlight = 0;
 
   private gridPositions = new Map<string, number>();
 
@@ -83,7 +84,7 @@ export class HabitView extends MarkdownRenderChild {
 
   schedule() {
     if (!this.live || !this.plugin.active) return;
-    this.calendar.schedule();
+    if (!this.checksInFlight) this.calendar.schedule();
   }
 
   fullCard(wrap: HTMLElement, h: Habit, colorOf: (h: Habit) => string, readonly: boolean, noMore: boolean) {
@@ -161,7 +162,23 @@ export class HabitView extends MarkdownRenderChild {
       onPickDate: ds => new HabitDatePicker(this.plugin.app, ds, fmt(today), settings.weekStart, date => this.selectDay(date, "picker")).open(),
       collapsed: !!settings.todayCollapsed,
       onCollapse: () => { void this.plugin.run(() => this.plugin.updatePrefs({ todayCollapsed: !settings.todayCollapsed })); },
-      onCheck: (h: Habit, ds: string) => this.plugin.run(() => this.plugin.recordCheck(h, ds, !h.set.has(ds))),
+      onCheck: async (h, ds) => {
+        // Coalesce overlapping writes; the active tracker need not wait for the file watcher.
+        this.revision++; // Ignore a stale refresh already reading the pre-click snapshot.
+        this.checksInFlight++;
+        this.calendar.cancelScheduled();
+        let saved = false;
+        try {
+          await this.plugin.run(async () => {
+            await this.plugin.recordCheck(h, ds, !h.set.has(ds), false);
+            saved = true;
+          });
+        } finally {
+          this.checksInFlight--;
+          if (!this.checksInFlight && this.live && this.plugin.active) void this.render();
+        }
+        return saved;
+      },
       onItems: (h: Habit, ds: string) => this.plugin.openItems(h, ds),
       onValue: (h: Habit, ds: string) => (h.kind === "measure" ? this.plugin.askValue(h, ds, h.entries.get(ds) || 0, goalForMonth(h.monthGoals, ds.slice(0, 7))) : undefined),
     };

@@ -153,7 +153,7 @@ export interface PeriodOpts extends CardOpts {
   onCell?: Cb<[DateStr]>;
 }
 
-/** What the "today" bar (day strip and week table) needs. */
+/** Weekly habit tracker. */
 export interface TodayOpts {
   colorOf: (h: Habit) => string;
   weekStart?: number;
@@ -162,7 +162,7 @@ export interface TodayOpts {
   onPickDate: (ds: DateStr) => void;
   collapsed?: boolean;
   onCollapse?: Cb;
-  onCheck: (h: Habit, ds: DateStr) => void | Promise<unknown>;
+  onCheck: (h: Habit, ds: DateStr) => Promise<boolean>;
   onValue: (h: Habit, ds: DateStr) => void | Promise<unknown>;
   onItems?: Cb<[Habit, DateStr]>;
 }

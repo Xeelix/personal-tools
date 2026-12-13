@@ -61,6 +61,7 @@
 
 .hg-wkrow button.hg-wkcell {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   height: auto;
   min-height: 46px;
@@ -80,8 +81,10 @@
 .hg-wkmark {
   display: grid;
   place-items: center;
+  box-sizing: border-box;
   height: 25px;
-  width: min(25px, 100%);
+  width: 25px;
+  max-width: 100%;
   border: 1px solid var(--background-modifier-border-hover);
   border-radius: 8px;
   background: color-mix(in srgb, var(--text-normal) 4%, transparent);
@@ -102,7 +105,7 @@
 
 .hg-wkcell.is-on .hg-wkmark {
   color: #fff;
-  background: color-mix(in srgb, var(--hg-on) 66%, #000);
+  background: color-mix(in srgb, var(--hg-on) 88%, #000);
   border-color: transparent;
 }
 
