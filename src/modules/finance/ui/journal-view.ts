@@ -1,3 +1,4 @@
+import { operationBadge } from "./appearance";
 import { dateFormat, reconciliationLabel, tf } from "../locale";
 import { Notice, setIcon } from "obsidian";
 import { renderAccountChoice } from "./account-choice";
@@ -564,7 +565,7 @@ function historyLabels(accounts: Map<string, AccountInfo>) {
     else if (duplicate || label === key.split(":").at(-1)) context = full || key;
     return currency ? context + " (" + currency + ")" : context;
   };
-  return { account, category, name };
+  return { account, category, name, accounts };
 }
 
 function approximateAmount(number: string, currency: string) {
@@ -579,6 +580,7 @@ function renderEntry(day: HTMLElement, item: HistoryFeedEntry, labels: ReturnTyp
   const row = day.createDiv({ cls: "finance-history-entry", attr: { "data-kind": summary.kind, "data-history-id": String(item.id) } });
   const toggle = row.createEl("button", { type: "button", cls: "finance-quiet finance-history-entry-toggle finance-silent-label",
     attr: { "aria-controls": detailId, "aria-expanded": "false" } });
+  operationBadge(toggle, summary, labels.accounts);
   const generic = item.narration === "Операция" || item.narration === historyKinds[summary.kind];
   const title = generic
     ? item.payee || (summary.kind === "expense" && summary.categories.length === 1
@@ -634,7 +636,6 @@ function renderEntry(day: HTMLElement, item: HistoryFeedEntry, labels: ReturnTyp
     if (summary.kind === "expense" && summary.account.currency !== currency) {
       const estimate = book.estimateCashFlowAmount(summary.account, item.date, currency, rates);
       if (estimate !== undefined) {
-        toggle.addClass("has-estimate");
         amounts.createSpan({ text: approximateAmount(estimate, currency), cls: "finance-history-amount-line is-estimate" });
       }
     }

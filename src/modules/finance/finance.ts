@@ -104,11 +104,11 @@ export class Finance {
   openRatesCompletion(trigger?: HTMLElement) {
     if (this.ratesDialog?.modalEl.isConnected) return;
     this.ratesDialog = new FinanceFormModal(this.app, tf($ => $.commands.fillHistoryTitle), {
-      submit: tf($ => $.commands.fillHistory),
+      submit: tf($ => $.rates.review),
       render: fields => {
         fields.createEl("p", { text: tf($ => $.commands.fillHistoryDescription) });
       },
-      save: () => this.completeRates(),
+      save: () => this.previewRates(),
     }, () => {
       this.ratesDialog = undefined;
       if (trigger?.isConnected) trigger.focus({ preventScroll: true });
@@ -118,29 +118,40 @@ export class Finance {
     this.ratesDialog.open();
   }
 
-  private async completeRates() {
-    try {
-      const path = this.activePaths().prices;
-      const file = this.file(path);
-      const [engine, before] = await Promise.all([this.engine(), this.app.vault.read(file)]);
-      const result = await fillHistory(before, utcDay(), requestRates);
-      if (result.added) {
-        await this.writes.run(async () => {
-          const files = await this.read();
-          if (files[path] !== before) throw Error(tf($ => $.commands.ratesFileChanged));
-          engine.validateBook({ ...files, [path]: result.source });
-          await this.commitText(files, path, result.source, engine);
-        });
-      }
-      if (!result.added && result.missing.length)
-        throw Error([tf($ => $.commands.fillAveragesFailed), ...result.missing].join("\n"));
-      const message = result.added ? tf($ => $.commands.averagesAdded, { count: result.added })
-        : tf($ => $.commands.averagesAlreadyFilled);
-      new Notice([message, ...result.missing].join("\n"), result.missing.length ? 10_000 : undefined);
-    } catch (error) {
-      if (!(error instanceof BookWriteConflict) || !error.committed) throw error;
-      new Notice(error.message);
+  private async previewRates() {
+    const path = this.activePaths().prices;
+    const file = this.file(path);
+    const before = await this.app.vault.read(file);
+    const result = await fillHistory(before, utcDay(), requestRates);
+    if (!result.added.length) {
+      if (result.missing.length) throw Error([tf($ => $.commands.fillAveragesFailed), ...result.missing].join("\n"));
+      new Notice(tf($ => $.commands.averagesAlreadyFilled));
+      return;
     }
+    return {
+      title: tf($ => $.rates.confirm), submit: tf($ => $.rates.addRates),
+      render: (fields: HTMLElement) => {
+        fields.createEl("code", { text: path });
+        fields.createEl("pre", { text: result.added.join("\n"), cls: "finance-rate-preview" });
+        for (const reason of result.missing) fields.createEl("small", { text: reason });
+      },
+      save: async () => {
+        try {
+          await this.writes.run(async () => {
+            const engine = await this.engine();
+            const files = await this.read();
+            if (this.activePaths().prices !== path || this.file(path) !== file || files[path] !== before)
+              throw Error(tf($ => $.commands.ratesFileChanged));
+            engine.validateBook({ ...files, [path]: result.source });
+            await this.commitText(files, path, result.source, engine);
+          });
+          new Notice(tf($ => $.commands.averagesAdded, { count: result.added.length }));
+        } catch (error) {
+          if (!(error instanceof BookWriteConflict) || !error.committed) throw error;
+          new Notice(error.message);
+        }
+      },
+    };
   }
 
   private engineRequest?: Promise<typeof import("./domain/ledger")>;

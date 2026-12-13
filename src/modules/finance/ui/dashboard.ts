@@ -233,12 +233,13 @@ class DashboardController implements FinanceSurface {
             const show = () => {
               if (this.tab !== "home" || !this.homeRange || !this.loaded || !this.plugin.isCurrent(this.loaded)) return;
               // Entry IDs belong to the snapshot that supplied the clicked row.
-              if (target && this.loaded !== loaded) new Notice(tf($ => $.history.staleEntry));
-              this.openHistory(target ?? this.homeRange(), target && this.loaded === loaded ? { loaded, id: target.id } : undefined);
+              if (target && "id" in target && this.loaded !== loaded) new Notice(tf($ => $.history.staleEntry));
+              this.openHistory(target ?? this.homeRange(), target && "id" in target && this.loaded === loaded ? { loaded, id: target.id } : undefined);
             };
             if (this.loaded && this.plugin.isCurrent(this.loaded)) show();
             else void this.refresh().then(show);
           },
+          () => { this.selectTab("accounts"); this.header?.focus(); },
           () => { this.selectTab("rates"); this.header?.focus(); },
           () => this.refreshDisplayPreferences(), this.rangeEditor,
         );

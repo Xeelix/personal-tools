@@ -15,7 +15,7 @@ export type FinanceFormOptions = {
   context?: string;
   submit: string;
   render: (fields: HTMLElement, setForm: (options: FinanceFormOptions) => void) => void;
-  save: () => Promise<void>;
+  save: () => Promise<void | FinanceFormOptions>;
   saved?: () => void;
 };
 
@@ -54,9 +54,14 @@ export class FinanceFormModal extends Modal {
     const cancel = actions.createEl("button", { text: tf($ => $.actions.cancel), attr: { type: "button" } });
     const submit = actions.createEl("button", { cls: "mod-cta", text: options.submit, attr: { type: "submit" } });
     cancel.onclick = () => this.close();
+    // Enter in a field must not activate the browser's implicit submit button.
+    form.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.isComposing && (event.target as HTMLElement).matches("input"))
+        event.preventDefault();
+    });
     form.onsubmit = async event => {
       event.preventDefault();
-      if (this.saving) return;
+      if (event.submitter !== submit || this.saving) return;
       this.saving = true;
       error.empty();
       form.setAttribute("aria-busy", "true");
@@ -65,7 +70,8 @@ export class FinanceFormModal extends Modal {
       for (const control of controls) control.disabled = true;
       submit.setText(tf($ => $.actions.saving));
       try {
-        await options.save();
+        const next = await options.save();
+        if (next) { this.render(next); return; }
       } catch (failure) {
         for (const control of controls) control.disabled = false;
         form.removeAttribute("aria-busy");

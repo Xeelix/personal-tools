@@ -4,7 +4,7 @@ import { bookPaths } from "../domain/book";
 import type { Finance } from "../finance";
 import type { LoadedBook } from "../finance";
 import { cacheRateAge, formatUnits } from "../domain/market-prices";
-import { fxUnits, historyRates, isRate, type Ratio } from "../domain/rates";
+import { fxUnits, historyPlan, isRate, type Ratio } from "../domain/rates";
 
 const monthLabel = dateFormat({ year: "numeric", month: "long", timeZone: "UTC" });
 const dateLabel = dateFormat({ year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
@@ -24,7 +24,7 @@ function ratioText({ numerator, denominator }: Ratio) {
 export class RatesView {
   private readonly id = ++ratesViewId;
   private readonly openQuotes = new Set<string>();
-  private mode: "daily" | "monthly" = "monthly";
+  private expanded = false;
   private month = "";
   private settingsOpen = false;
   private checking = false;
@@ -37,181 +37,162 @@ export class RatesView {
     const { book, files } = loaded;
     const panel = root.createEl("section", { cls: "finance-rates" });
     const heading = panel.createDiv("finance-rates-heading");
-    heading.createEl("h2", { text: tf($ => $.rates.title) });
-    const modes = heading.createDiv("finance-rates-modes");
-    const selectMode = (mode: typeof this.mode, label: string) => {
-      const button = modes.createEl("button", {
-        cls: "finance-control", type: "button", text: label,
-        attr: { "aria-pressed": String(this.mode === mode), "data-rates-focus": mode },
-      });
-      button.onclick = () => {
-        this.mode = mode;
-        this.render(root, loaded, plugin, today);
-        root.querySelector<HTMLElement>('[data-rates-focus="' + mode + '"]')?.focus({ preventScroll: true });
-      };
+    heading.createEl("h2", { text: tf($ => $.rates.valuation) });
+    const actions = heading.createDiv("finance-rates-actions");
+    const check = actions.createEl("button", {
+      text: this.checking ? tf($ => $.rates.checking) : tf($ => $.rates.check),
+      attr: { type: "button", "data-rates-focus": "check" },
+    });
+    check.disabled = this.checking;
+    const status = panel.createEl("p", { cls: "finance-rates-status finance-muted",
+      text: this.message, attr: { role: "status" } });
+    check.onclick = async () => {
+      if (this.checking) return;
+      this.checking = check.disabled = true;
+      this.message = "";
+      check.setText(tf($ => $.rates.checking));
+      status.empty();
+      try {
+        const received = await plugin.rates.checkRates();
+        this.message = received === fxUnits.length ? tf($ => $.rates.ratesChecked) : received
+          ? tf($ => $.rates.someSourcesUnavailable)
+          : tf($ => $.rates.sourcesUnavailable);
+      } catch (error) {
+        this.message = tf($ => $.rates.cacheCheckFailed, { detail: String(error) });
+      } finally {
+        this.checking = false;
+        // A background book refresh might have already replaced this panel.
+        if (root.dataset.tab === "rates" && root.isConnected)
+          root.dispatchEvent(new Event("finance-rates-repaint"));
+      }
     };
-    selectMode("monthly", tf($ => $.rates.monthlyAverages));
-    selectMode("daily", tf($ => $.rates.currentRates));
 
-    if (this.mode === "daily") {
-      const rates = plugin.rates.cachedRates();
-      const table = panel.createEl("table", { cls: "finance-rates-table finance-rates-daily" });
+    const settings = actions.createEl("details", { cls: "finance-rates-settings" });
+    settings.open = this.settingsOpen;
+    settings.ontoggle = () => { if (settings.isConnected) this.settingsOpen = settings.open; };
+    const options = settings.createEl("summary", { attr: { "aria-label": tf($ => $.rates.cacheSettings), "data-rates-focus": "settings" } });
+    setIcon(options, "more-horizontal");
+    const menu = settings.createDiv("finance-popup");
+    settings.onkeydown = event => { if (event.key === "Escape") { settings.open = false; options.focus(); } };
+    settings.addEventListener("focusout", event => { if (!settings.contains(event.relatedTarget as Node | null)) settings.open = false; });
+    const label = menu.createEl("label", { cls: "finance-rates-setting" });
+    const auto = label.createEl("input", { type: "checkbox", attr: { "data-rates-focus": "auto" } });
+    auto.checked = plugin.rates.autoRates;
+    label.createSpan({ text: tf($ => $.rates.autoUpdate) });
+    auto.onchange = () => plugin.rates.setAutoRates(auto.checked);
+    menu.createEl("p", { cls: "finance-muted", text: tf($ => $.rates.providerHint) });
+    menu.createEl("button", { type: "button", cls: "finance-control", text: tf($ => $.rates.openRatesFile),
+      attr: { "data-rates-focus": "file" } }).onclick = () => void plugin.openSource(bookPaths(files).prices);
+    const base = panel.createDiv("finance-rate-basis");
+    currencyBadge(base, "USD");
+    base.createSpan({ text: tf($ => $.rates.perUsd) + " · " + dateText(today) });
+    const rates = plugin.rates.cachedRates();
+    for (const unit of fxUnits) {
+      let bookQuote: QuoteDisplay = {};
+      let cacheQuote: QuoteDisplay = {};
+      let selected: ReturnType<typeof book.currentPrice>;
+      try {
+        const recorded = book.currentPrice(unit, today, {});
+        selected = book.currentPrice(unit, today, rates);
+        if (recorded && "conflict" in recorded)
+          bookQuote = { status: tf($ => $.rates.conflict), reason: tf($ => $.rates.conflictingRates, { rates: recorded.conflict }) };
+        else if (recorded) bookQuote = { value: ratioText(recorded.factor), date: recorded.date,
+          used: !!selected && !("conflict" in selected) && selected.source === "book" };
+      } catch (error) {
+        bookQuote = { status: tf($ => $.rates.error), reason: tf($ => $.rates.readBookFailed, { detail: (error instanceof Error ? error.message : String(error)) }) };
+      }
+      const rate = rates[unit];
+      if (isRate(rate)) {
+        const age = cacheRateAge(rate.date, today);
+        cacheQuote = { value: quoted.format(rate.value), date: rate.date,
+          used: !!selected && !("conflict" in selected) && selected.source === "cache",
+          status: age === "future" ? tf($ => $.rates.future) : age === "old" ? tf($ => $.rates.outOfDate) : undefined,
+          reason: age === "future" ? tf($ => $.rates.futureDate) : age === "old" ? tf($ => $.rates.tooOldForValuation) : undefined };
+      }
+      const price = bookQuote.used ? bookQuote : cacheQuote.used ? cacheQuote : undefined;
+      const detailId = `finance-rate-details-${this.id}-${unit}`;
+      const toggle = panel.createEl("button", { type: "button", cls: "finance-quote finance-quiet",
+        attr: { "aria-controls": detailId, "data-rates-focus": `quote-${unit}`, "data-currency": unit } });
+      currencyBadge(toggle, unit);
+      const name = toggle.createSpan();
+      name.createSpan({ text: tf($ => unit === "RUB" ? $.rates.rub : unit === "TRY" ? $.rates.try : $.rates.usdt) });
+      name.createEl("small", { text: unit });
+      const value = toggle.createSpan({ cls: "finance-rate-value", text: price?.value ?? "—" });
+      const problem = bookQuote.status ?? cacheQuote.status;
+      if (problem && !price) value.createEl("small", { text: problem, cls: "finance-rate-warning" });
+      const arrow = toggle.createSpan({ attr: { "aria-hidden": "true" } });
+      const details = panel.createDiv({ cls: "finance-rate-details", attr: { id: detailId } });
+      this.quoteDetail(details, tf($ => $.rates.inBook), bookQuote);
+      this.quoteDetail(details, tf($ => $.rates.deviceCache), cacheQuote);
+      const paint = () => {
+        const expanded = this.openQuotes.has(unit);
+        details.hidden = !expanded;
+        toggle.setAttribute("aria-expanded", String(expanded));
+        setIcon(arrow, expanded ? "chevron-down" : "chevron-right");
+      };
+      toggle.onclick = () => {
+        if (this.openQuotes.has(unit)) this.openQuotes.delete(unit); else this.openQuotes.add(unit);
+        paint();
+      };
+      paint();
+    }
+    try {
+      this.renderArchive(panel, plugin, historyPlan(files[bookPaths(files).prices], today));
+    } catch (error) {
+      panel.createEl("p", { text: error instanceof Error ? error.message : String(error), attr: { role: "alert" } });
+    }
+    if (focus) root.querySelector<HTMLElement>(`[data-rates-focus="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
+  }
+
+  private renderArchive(panel: HTMLElement, plugin: Finance, plan: ReturnType<typeof historyPlan>) {
+    const { layout, months, requested, missing } = plan;
+    const count = [...requested.values()].reduce((sum, units) => sum + units.length, 0);
+    const archive = panel.createEl("details", { cls: "finance-monthly" });
+    const summary = archive.createEl("summary", { text: tf($ => $.rates.past), attr: { "data-rates-focus": "archive" } });
+    if (count) summary.createEl("small", { text: tf($ => $.rates.missingCount, { count }) });
+    archive.open = this.expanded;
+    archive.ontoggle = () => { if (archive.isConnected) this.expanded = archive.open; };
+    const nav = archive.createDiv("finance-rates-period");
+    const prev = nav.createEl("button", { type: "button", cls: "finance-quiet", attr: { "aria-label": tf($ => $.rates.previousAvailableMonth) } });
+    setIcon(prev, "chevron-left");
+    const next = nav.createEl("button", { type: "button", cls: "finance-quiet", attr: { "aria-label": tf($ => $.rates.nextAvailableMonth) } });
+    setIcon(next, "chevron-right");
+    nav.hidden = months.length <= 2;
+    const table = archive.createEl("table", { cls: "finance-rates-table" });
+    const paint = () => {
+      table.empty();
+      const index = months.indexOf(this.month);
+      const end = index < 0 ? months.length : Math.min(months.length, Math.max(2, index + 1));
+      const page = months.slice(Math.max(0, end - 2), end);
+      prev.disabled = end <= 2;
+      next.disabled = end === months.length;
+      prev.onclick = () => { this.month = months[end - 2]; paint(); };
+      next.onclick = () => { this.month = months[end]; paint(); };
       const head = table.createEl("thead").createEl("tr");
-      for (const text of [tf($ => $.rates.perUsd), tf($ => $.rates.inBook), tf($ => $.rates.cache)])
-        head.createEl("th", { text, attr: { scope: "col" } });
-      head.createEl("th", { cls: "finance-rate-toggle-cell", attr: { scope: "col", "aria-label": tf($ => $.labels.details) } });
+      head.createEl("th", { text: tf($ => $.rates.perUsd) });
+      for (const month of page) head.createEl("th", { text: monthLabel.format(new Date(month + "-01")) });
       const body = table.createEl("tbody");
       for (const unit of fxUnits) {
         const row = body.createEl("tr", { attr: { "data-currency": unit } });
-        row.createEl("th", { text: unit, attr: { scope: "row" } });
-        const stored = row.createEl("td", { cls: "finance-rate-book" });
-        const local = row.createEl("td", { cls: "finance-rate-local" });
-        let bookQuote: QuoteDisplay = {};
-        let cacheQuote: QuoteDisplay = {};
-        let selected: ReturnType<typeof book.currentPrice>;
-        try {
-          const recorded = book.currentPrice(unit, today, {});
-          selected = book.currentPrice(unit, today, rates);
-          if (recorded && "conflict" in recorded)
-            bookQuote = { status: tf($ => $.rates.conflict), reason: tf($ => $.rates.conflictingRates, { rates: recorded.conflict }) };
-          else if (recorded) bookQuote = { value: ratioText(recorded.factor), date: recorded.date,
-            used: !!selected && !("conflict" in selected) && selected.source === "book" };
-        } catch (error) {
-          bookQuote = { status: tf($ => $.rates.error), reason: tf($ => $.rates.readBookFailed, { detail: (error instanceof Error ? error.message : String(error)) }) };
+        const title = row.createEl("th", { attr: { scope: "row" } });
+        currencyBadge(title, unit);
+        title.createSpan({ text: unit });
+        for (const month of page) {
+          const rate = layout.months.get(month)?.[unit];
+          row.createEl("td", { text: rate ? formatUnits(rate.decimal) : "—", cls: "finance-rate-book" });
         }
-        const rate = rates[unit];
-        if (isRate(rate)) {
-          const age = cacheRateAge(rate.date, today);
-          cacheQuote = { value: quoted.format(rate.value), date: rate.date,
-            used: !!selected && !("conflict" in selected) && selected.source === "cache",
-            status: age === "future" ? tf($ => $.rates.future) : age === "old" ? tf($ => $.rates.outOfDate) : undefined,
-            reason: age === "future" ? tf($ => $.rates.futureDate) : age === "old" ? tf($ => $.rates.tooOldForValuation) : undefined };
-        }
-        this.quote(stored, bookQuote);
-        this.quote(local, cacheQuote);
-        const detailId = `finance-rate-details-${this.id}-${unit}`;
-        const open = this.openQuotes.has(unit);
-        const toggle = row.createEl("td", { cls: "finance-rate-toggle-cell" }).createEl("button", {
-          cls: "finance-control finance-rate-toggle", type: "button",
-          attr: { "aria-label": tf($ => $.rates.detailsFor, { currency: unit }), "aria-expanded": String(open),
-            "aria-controls": detailId, "data-rates-focus": `quote-${unit}` },
-        });
-        setIcon(toggle, open ? "chevron-down" : "chevron-right");
-        const detailRow = body.createEl("tr", { cls: "finance-rate-details-row", attr: { id: detailId } });
-        detailRow.hidden = !open;
-        const details = detailRow.createEl("td", { attr: { colspan: "4" } }).createDiv("finance-rate-details");
-        this.quoteDetail(details, tf($ => $.rates.inBook), bookQuote);
-        this.quoteDetail(details, tf($ => $.rates.deviceCache), cacheQuote);
-        toggle.onclick = () => {
-          if (this.openQuotes.has(unit)) this.openQuotes.delete(unit); else this.openQuotes.add(unit);
-          const expanded = this.openQuotes.has(unit);
-          detailRow.hidden = !expanded;
-          toggle.setAttribute("aria-expanded", String(expanded));
-          setIcon(toggle, expanded ? "chevron-down" : "chevron-right");
-        };
       }
-      panel.createEl("p", { cls: "finance-rate-legend", text: tf($ => $.rates.valuationLegend) });
-    } else {
-      try {
-        const rates = historyRates(files[bookPaths(files).prices]);
-        const months = [...rates.keys()].sort().reverse();
-        if (!months.includes(this.month)) this.month = months[0] ?? "";
-        if (this.month) {
-          const month = panel.createDiv("finance-rates-period");
-          const step = (direction: number, label: string, icon: string) => {
-            const next = months[months.indexOf(this.month) + direction];
-            const button = month.createEl("button", { cls: "finance-quiet", type: "button",
-              attr: { "aria-label": label, "data-rates-focus": icon } });
-            setIcon(button, icon);
-            button.disabled = !next;
-            button.onclick = () => {
-              this.month = next;
-              this.render(root, loaded, plugin, today);
-            };
-          };
-          step(1, tf($ => $.rates.previousAvailableMonth), "chevron-left");
-          month.createSpan({ text: monthLabel.format(new Date(this.month + "-01")), attr: { role: "status" } });
-          step(-1, tf($ => $.rates.nextAvailableMonth), "chevron-right");
-          const table = panel.createEl("table", { cls: "finance-rates-table" });
-          const head = table.createEl("thead").createEl("tr");
-          head.createEl("th", { text: tf($ => $.rates.perUsd), attr: { scope: "col" } });
-          head.createEl("th", { text: tf($ => $.rates.averageRateInBook), attr: { scope: "col" } });
-          const body = table.createEl("tbody");
-          for (const unit of fxUnits) {
-            const row = body.createEl("tr", { attr: { "data-currency": unit } });
-            row.createEl("th", { text: unit, attr: { scope: "row" } });
-            const rate = rates.get(this.month)?.[unit];
-            row.createEl("td", { text: rate ? formatUnits(rate.decimal) : tf($ => $.rates.noRate), cls: "finance-rate-book" });
-          }
-        } else panel.createEl("p", { cls: "finance-muted", text: tf($ => $.rates.noMonthlyAverages) });
-      } catch (error) {
-        panel.createEl("p", { text: error instanceof Error ? error.message : String(error), attr: { role: "alert" } });
-      }
-    }
-
-    const actions = panel.createDiv("finance-rates-actions");
-    const file = actions.createEl("button", {
-      text: tf($ => $.rates.openRatesFile), cls: "finance-quiet", attr: { type: "button", "data-rates-focus": "file" },
-    });
-    file.onclick = () => void plugin.openSource(bookPaths(files).prices);
-    if (this.mode === "monthly") {
-      const fill = actions.createEl("button", {
-        text: tf($ => $.rates.fillHistory), cls: "finance-complete-rates", attr: { type: "button", "data-rates-focus": "fill" },
-      });
+    };
+    paint();
+    if (count) {
+      const line = archive.createDiv("finance-rate-gap");
+      const first = [...requested].at(-1)!;
+      line.createSpan({ text: monthLabel.format(new Date(first[0] + "-01")) + " · " + first[1].join(", ") });
+      const fill = line.createEl("button", { type: "button", cls: "finance-complete-rates finance-control",
+        text: tf($ => $.rates.review), attr: { "data-rates-focus": "fill" } });
       fill.onclick = () => plugin.openRatesCompletion(fill);
-    } else {
-      const check = actions.createEl("button", {
-        text: this.checking ? tf($ => $.rates.checking) : tf($ => $.rates.checkCache),
-        attr: { type: "button", "data-rates-focus": "check" },
-      });
-      check.disabled = this.checking;
-      const status = panel.createEl("p", { cls: "finance-rates-status finance-muted",
-        text: this.message, attr: { role: "status" } });
-      check.onclick = async () => {
-        if (this.checking) return;
-        this.checking = check.disabled = true;
-        this.message = "";
-        check.setText(tf($ => $.rates.checking));
-        status.empty();
-        try {
-          const received = await plugin.rates.checkRates();
-          this.message = received === fxUnits.length ? tf($ => $.rates.ratesChecked) : received
-            ? tf($ => $.rates.someSourcesUnavailable)
-            : tf($ => $.rates.sourcesUnavailable);
-        } catch (error) {
-          this.message = tf($ => $.rates.cacheCheckFailed, { detail: String(error) });
-        } finally {
-          this.checking = false;
-          // A background book refresh might have already replaced this panel.
-          if (root.dataset.tab === "rates" && root.isConnected)
-            root.dispatchEvent(new Event("finance-rates-repaint"));
-        }
-      };
-
-      const settings = panel.createEl("details", { cls: "finance-rates-settings" });
-      settings.open = this.settingsOpen;
-      settings.ontoggle = () => { if (settings.isConnected) this.settingsOpen = settings.open; };
-      settings.createEl("summary", { text: tf($ => $.rates.cacheSettings), attr: { "data-rates-focus": "settings" } });
-      const label = settings.createEl("label", { cls: "finance-rates-setting" });
-      const auto = label.createEl("input", { type: "checkbox", attr: { "data-rates-focus": "auto" } });
-      auto.checked = plugin.rates.autoRates;
-      label.createSpan({ text: tf($ => $.rates.autoUpdate) });
-      auto.onchange = () => plugin.rates.setAutoRates(auto.checked);
-      settings.createEl("p", { cls: "finance-muted", text: tf($ => $.rates.providerHint) });
-    }
-    actions.appendChild(file);
-    if (focus) {
-      const target = root.querySelector<HTMLButtonElement>('[data-rates-focus="' + focus + '"]');
-      (target?.disabled ? modes.querySelector<HTMLElement>('[aria-pressed="true"]') : target)?.focus({ preventScroll: true });
-    }
-  }
-
-  private quote(cell: HTMLElement, quote: QuoteDisplay) {
-    const line = cell.createSpan({ cls: "finance-rate-quote" });
-    if (quote.value) line.createSpan({ text: quote.value, cls: "finance-rate-value" });
-    if (quote.used) line.createSpan({ text: "*", cls: "finance-rate-used", attr: { "aria-label": tf($ => $.rates.usedForValuation) } });
-    if (quote.status) line.createSpan({ text: quote.status, cls: "finance-rate-warning" });
-    if (!quote.value && !quote.status) line.createSpan({ text: "—", attr: { "aria-label": tf($ => $.rates.noRate) } });
+    } else if (!missing.length) archive.createEl("small", { text: tf($ => $.rates.allSet) });
+    for (const reason of missing) archive.createEl("p", { text: reason, cls: "finance-muted" });
   }
 
   private quoteDetail(parent: HTMLElement, label: string, quote: QuoteDisplay) {
@@ -223,4 +204,15 @@ export class RatesView {
     if (quote.used) detail.createEl("small", { text: tf($ => $.rates.usedForValuation), cls: "finance-rate-used" });
     if (quote.reason) detail.createEl("small", { text: quote.reason, cls: "finance-rate-warning" });
   }
+}
+const currencyMarks = {
+  RUB: "M8 21V4h6a5 5 0 0 1 0 10H5M5 17h10", TRY: "M9 3v17c6 0 10-3 11-8M5 10l10-4M5 14l10-4",
+  USDT: "M5 5h14M12 5v15M10 10c-9 0-10 4 2 4s11-4 2-4", USD: "M12 2v20M18 7c-1-4-12-4-12 1 0 6 12 2 12 8 0 5-11 5-12 1",
+};
+function currencyBadge(parent: HTMLElement, unit: keyof typeof currencyMarks) {
+  const color = { USD: "gray", RUB: "violet", TRY: "orange", USDT: "mint" }[unit];
+  const badge = parent.createSpan({ cls: "finance-badge", attr: { "aria-hidden": "true", "data-color": color } });
+  const svg = badge.createSvg("svg", { attr: { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+    "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" } });
+  svg.createSvg("path", { attr: { d: currencyMarks[unit] } });
 }

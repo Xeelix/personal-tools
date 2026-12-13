@@ -26,7 +26,7 @@ const testResponse = async (url) => {
   return new TextEncoder().encode(JSON.stringify({error: [], result: {USDTUSD: ohlc}})).buffer;
 };
 const completedRates = await fillHistory(knownRates, "2024-03-01", testResponse);
-assert.equal(completedRates.added, 1);
+assert.deepEqual(completedRates.added, ["2024-02-01 price USD 2 USDT"]);
 assert.equal(historyRates(completedRates.source).get("2024-02").USDT.value, 2);
 assert.equal((await fillHistory(completedRates.source, "2024-03-01", testResponse)).source, completedRates.source);
 assert.equal(requests, 1);
@@ -81,7 +81,7 @@ assert.deepEqual(engine.monthlyPrices(conflictingTypedHistory)
   .filter(price => price.amount.currency === "RUB").map(price => price.amount.number), ["1234.56", "1235.56"]);
 const inverseManual = "2024-02-01 price USDT (1 / 2) USD\n  venue: \"manual\"\n" + knownRates;
 const inverseCollision = await fillHistory(inverseManual, "2024-03-01", () => assert.fail("manual price needs no request"));
-assert.equal(inverseCollision.added, 0);
+assert.deepEqual(inverseCollision.added, []);
 assert.equal(inverseCollision.source, inverseManual);
 assert.match(inverseCollision.missing.join(), /2024-02 · USDT .*ручная котировка/);
 

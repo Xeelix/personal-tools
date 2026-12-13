@@ -1,3 +1,4 @@
+import type { Appearance } from "./appearance";
 import { tf } from "../locale";
 import { Ledger, ParsedLedger, validateWithHost, type ValidationResult, type AmountValue, type CellValue, type EditorRange, type QueryResult } from "@rustledger/wasm";
 import { bookPaths, directoryRoots, bookPathsList, type ActiveBookPaths, type Book } from "./book";
@@ -90,7 +91,7 @@ function amountValue(value: CellValue): AmountValue | null {
   return { number: item.number, currency: item.currency };
 }
 
-export type AccountInfo = {
+export type AccountInfo = Appearance & {
   account: string;
   opened: string | null;
   closed: string | null;
@@ -129,7 +130,7 @@ export type CapitalEstimate = {
 export type AccountBalance = { account: string; amounts: AmountValue[] };
 export type CashFlowEstimate = CapitalEstimate & { missingDates: ReadonlyMap<string, readonly string[]> };
 export type PeriodCashFlow = { income: CashFlowEstimate; expenses: CashFlowEstimate };
-// Overview only; both totals already use the report's valuation and sign convention.
+// Cash-flow widget; both totals already use the report's valuation and sign convention.
 export function netCashFlow({ income, expenses }: PeriodCashFlow): string | undefined {
   if ([income, expenses].some(total => total.missing.length || total.conflicts.length)
       || income.value === undefined || expenses.value === undefined) return;
@@ -153,6 +154,21 @@ function decimalText({ numerator, denominator }: Ratio) {
   const absolute = numerator < 0n ? -numerator : numerator;
   const fraction = String(absolute % denominator).padStart(String(denominator).length - 1, "0").replace(/0+$/, "");
   return sign + absolute / denominator + (fraction ? "." + fraction : "");
+}
+
+export function groupAmounts(amounts: readonly AmountValue[]) {
+  const totals = new Map<string, Ratio>();
+  for (const { number, currency } of amounts) {
+    const next = decimalRatio(number);
+    const previous = totals.get(currency);
+    if (!previous) totals.set(currency, next);
+    else {
+      const denominator = previous.denominator > next.denominator ? previous.denominator : next.denominator;
+      totals.set(currency, { denominator, numerator: previous.numerator * (denominator / previous.denominator)
+        + next.numerator * (denominator / next.denominator) });
+    }
+  }
+  return [...totals].map(([currency, total]) => ({ currency, number: decimalText(total) }));
 }
 
 function nonzero(number: string) {
@@ -303,6 +319,7 @@ export class BookSnapshot {
   private readonly accountBalanceCache = new Map<string, AccountBalance[]>();
   private readonly holdingsCache = new Map<string, AmountValue[]>();
   private readonly datedCashFlowCache = new Map<string, DatedCashFlow>();
+  private readonly categoryCache = new Map<string, ReadonlyMap<string, CashFlowEstimate>>();
   private readonly cashFlowCache = new Map<string, PeriodCashFlow>();
   private readonly reconciliationCache = new Map<string, LastReconciliation | undefined>();
   private readonly expenseCache = new Map<string, HistoryEntry[]>();
@@ -334,6 +351,7 @@ export class BookSnapshot {
     this.holdingsCache.clear();
     this.datedCashFlowCache.clear();
     this.cashFlowCache.clear();
+    this.categoryCache.clear();
     this.expenseCache.clear();
     this.accountMonthsCache.clear();
     this.reconciliationCache.clear();
@@ -400,6 +418,8 @@ export class BookSnapshot {
         closed: stringValue(closed),
         currencies: permitted,
         label: stringValue(meta?.name ?? null)?.trim() || account.split(":").at(-1) || account,
+        ...(typeof meta?.icon === "string" && { icon: meta.icon }),
+        ...(typeof meta?.color === "string" && { color: meta.color }),
         archived: meta?.archived === true,
         investment: account.startsWith("Assets:") && meta?.investment === true,
         declaration: typeof meta?.filename === "string" && typeof meta.lineno === "number" && meta.filename in this.files
@@ -685,6 +705,35 @@ export class BookSnapshot {
     const cached = this.cashFlowCache.get(key);
     if (cached) return cached;
     return setCached(this.cashFlowCache, key, this.valueCashFlow(this.periodFlowAmounts(from, through), through, currency, rates));
+  }
+
+  // Query postings, not transaction kinds: refunds and embedded fees affect the totals too.
+  categoryFlow(from: string, through: string, currency: string, side: keyof PeriodCashFlow, rates: Rates = {}) {
+    checkPeriod(from, through);
+    const key = JSON.stringify([from, through, currency, side, rates]);
+    const cached = this.categoryCache.get(key);
+    if (cached) return cached;
+    const root = side === "income" ? "Income" : "Expenses";
+    const { rows } = query(this.ledger, `SELECT account, date, currency, SUM(number)
+      WHERE date >= ${from} AND date <= ${through} AND account ~ '^${root}:'
+      GROUP BY account, date, currency ORDER BY account, date`);
+    const grouped = new Map<string, Map<string, AmountValue[]>>();
+    for (const [name, date, unit, number] of rows) {
+      if (typeof name !== "string" || typeof date !== "string" || typeof unit !== "string" || typeof number !== "string")
+        throw Error(tf($ => $.book.query.invalidAmount));
+      if (!nonzero(number)) continue;
+      const days = grouped.get(name) ?? new Map<string, AmountValue[]>();
+      const values = days.get(date) ?? [];
+      values.push({ currency: unit, number: side === "income" ? opposite(number) : number });
+      days.set(date, values);
+      grouped.set(name, days);
+    }
+    const result = new Map<string, CashFlowEstimate>();
+    for (const [name, days] of grouped) {
+      const amounts: DatedCashFlow = { income: new Map(), expenses: new Map(), [side]: days };
+      result.set(name, this.valueCashFlow(amounts, through, currency, rates)[side]);
+    }
+    return setCached(this.categoryCache, key, result);
   }
 
   historyCashFlow(filter: HistoryFilter, currency: string, rates: Rates = {}): PeriodCashFlow {

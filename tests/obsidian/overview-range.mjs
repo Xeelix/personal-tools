@@ -49,20 +49,20 @@ export async function verifyOverviewRange({ ev, wait, dom, byText, showTab, choo
   assert.deepEqual(await draft(), [dayOffset(1), dayOffset(1)]);
   await click(dom('[data-range-control="cancel"]'));
   assert.ok(await focusIs(trigger));
-  assert.equal(await total("spent"), "−70TRY");
+  assert.equal(await total("spent"), "70TRY");
   const popup = dom(".finance-overview-period");
   const cancel = dom('[data-range-control="cancel"]');
   await open();
   await edit("through", "2099-01-31");
   await ev(cancel + ".focus()");
   await pressKey("Tab", "Tab", 9);
-  assert.ok(await focusIs(dom(".finance-home-history-link")), "Tab должен уйти за пределы выбора без возврата фокуса");
+  assert.ok(await focusIs(dom(".finance-display-period button")), "Tab должен уйти за пределы выбора без возврата фокуса");
   assert.equal(await ev(popup + ".hidden"), true, "Tab закрывает попап после выхода из anchor");
   await open();
   assert.deepEqual(await draft(), [dayOffset(1), dayOffset(1)], "Tab отменяет незавершённые даты");
   await ev(trigger + ".focus()");
   await pressKey("Tab", "Tab", 9, 8);
-  assert.ok(await focusIs(dom(".finance-display-currency summary")));
+  assert.ok(await focusIs(dom(".finance-accounts-link")));
   assert.equal(await ev(popup + ".hidden"), true, "Shift+Tab закрывает попап при выходе назад");
   await open();
   await edit("through", "2099-01-31");
@@ -167,17 +167,15 @@ export async function verifyOverviewRange({ ev, wait, dom, byText, showTab, choo
   await showTab(ev, wait, "home");
   assert.deepEqual(await draft(), ["2024-02-01", "2024-02-02"]);
   await apply();
-  assert.equal(await total("income"), "≈+10USD");
+  assert.equal(await total("income"), "≈10USD");
   await chooseCurrency(ev, wait, "TRY");
-  assert.equal(await total("spent"), "−65TRY");
-  assert.equal(await total("income"), "+350TRY");
-  assert.equal(await total("net"), "+285TRY", "Возврат и комиссия входят в разницу по чистым итогам");
+  assert.equal(await total("spent"), "65TRY");
+  assert.equal(await total("income"), "350TRY");
   const names = await recent();
-  assert.equal(names.length, 5);
-  for (const title of ["Возврат в кассу", "Перевод с комиссией", "Оплата труда", "Перевод без комиссии"]) assert.ok(names.includes(title));
+  assert.equal(names.length, 3);
   await click(dom(".finance-home-history-link"));
   const history = await ev("Array.from(document.querySelectorAll('.finance-history-title'),e=>e.textContent)");
-  assert.deepEqual(history.slice(0,5), names);
+  assert.deepEqual(history.slice(0,3), names);
   assert.equal(history.length, 6);
   assert.deepEqual(await ev("[...document.querySelectorAll('.finance-history-summary strong')].map(s=>s.textContent.replace(/\\s/g,''))"),
     ["−65TRY", "+350TRY"], "История показывает те же чистые суммы за перенесённый диапазон");
@@ -263,7 +261,7 @@ export async function verifyOverviewRange({ ev, wait, dom, byText, showTab, choo
     await ev("window.dispatchEvent(new Event('focus'))");
     const picker = `${peer}.querySelector('.finance-home-range')`;
     await click(picker);
-    const headings = "Array.from(document.querySelectorAll('.finance-home-summary > .finance-muted'), el=>el.textContent)";
+    const headings = "Array.from(document.querySelectorAll('.finance-home-summary .finance-section-header:has(.finance-accounts-link) > .finance-muted'), el=>el.textContent)";
     const old = await ev(headings);
     assert.equal(old.length, 2);
     await ev(`window.financeQaFinance=financeQaPeer.view.plugin;window.financeQaRateChecks=0;
@@ -283,7 +281,7 @@ export async function verifyOverviewRange({ ev, wait, dom, byText, showTab, choo
       assert.deepEqual(await ev("[...financeQaTimers.values()]"), [(21-hours)*3600000], "one midnight timer follows clock corrections");
     }
     assert.equal(await ev("financeQaRateChecks"), 1);
-    assert.equal(await ev(`${peer}.querySelector('.finance-home-spent .finance-home-total').textContent.replace(/\\s/g,'')`), "−70TRY");
+    assert.equal(await ev(`${peer}.querySelector('.finance-home-spent .finance-home-total').textContent.replace(/\\s/g,'')`), "70TRY");
     await setZone("Pacific/Kiritimati");
     await ev("window.dispatchEvent(new Event('focus'))");
     await setZone("Pacific/Honolulu"); // same instant of next midnight, different calendar day
@@ -322,16 +320,14 @@ export async function verifyOverviewRange({ ev, wait, dom, byText, showTab, choo
   }
 
   assert.equal(await ev(trigger + ".textContent"), label);
-  assert.equal(await total("spent"), "−65TRY");
+  assert.equal(await total("spent"), "65TRY");
   await open();
   await edit("from", "2024-03-15");
   await edit("through", "2024-03-15");
   await apply();
-  assert.equal(await total("spent"), "+10,1TRY");
+  assert.equal(await total("spent"), "−10,1TRY");
   assert.equal(await total("income"), "−7,25TRY");
-  assert.equal(await total("net"), "+2,85TRY");
   await chooseCurrency(ev, wait, "RUB");
-  assert.equal(await total("net"), "—RUB");
   assert.match(await ev(dom(".finance-home-spent") + ".textContent"), /Нет курса TRY → RUB/);
   await chooseCurrency(ev, wait, "TRY");
   const currencyPicker = dom(".finance-display-currency summary");
@@ -348,5 +344,5 @@ export async function verifyOverviewRange({ ev, wait, dom, byText, showTab, choo
   await click(dom('[data-period="week"]'));
   assert.equal(await ev(dom('[data-period="week"]') + ".getAttribute('aria-pressed')"), "true");
   await write(journal);
-  console.log("Произвольный период: границы, валюты, возврат и комиссия, пять последних и полная история, черновик, фокус и две панели.");
+  console.log("Произвольный период: границы, валюты, возврат и комиссия, три последних и полная история, черновик, фокус и две панели.");
 }

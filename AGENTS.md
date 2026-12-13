@@ -2,7 +2,8 @@
 
 Start with [README](README.md) and [development](docs/acceptance.md). Keep `AGENTS.md` in English only.
 
-- Prefer self-documenting code, explicit dependencies and small, cohesive functions. Follow the module contract in [development](docs/acceptance.md#adding-a-module). Keep tests lean: protect data, key behavior and known regressions rather than mirroring implementation details.
+- Prefer self-documenting code, explicit dependencies and small, cohesive functions. Follow the module contract in [development](docs/acceptance.md#adding-a-module). Remove superseded code in the same change, including dead branches, styles, translations, obsolete tests and stale documentation. Do not maintain parallel legacy implementations. Preserve users' existing data and supported formats.
+- Keep tests minimal. Extend an existing scenario first; cover only data integrity, critical behavior and concrete regressions. Do not mirror implementation details or enumerate cosmetic variants.
 - Keep changes scoped. The lead editor owns documentation. Assign independent code tasks to separate files and review the integrated result.
 - Use disposable vaults with fictional data. Never use personal books, profiles or `sandbox-vault` in tests. Do not log private entries, amounts, credentials or drafts.
 - For a new UI, agree on a text layout, then a prototype, before implementation. Test with DOM assertions. Take screenshots only on request.

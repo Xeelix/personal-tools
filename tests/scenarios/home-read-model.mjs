@@ -85,6 +85,10 @@ ${transfers}
   const approx = (estimate, expected) => assert.equal(Number(estimate.value).toFixed(2), expected);
   try {
     const day = "2025-01-09";
+    const byCategory = snapshot.categoryFlow("2025-01-03", "2025-01-05", "TRY", "expenses");
+    approx(byCategory.get("Expenses:Food"), "80.00"); // refund included
+    assert.ok(byCategory.has("Expenses:Fees")); // fee in a transfer
+    assert.equal(byCategory.has("Income:Salary"), false);
     const balances = snapshot.accountBalances(day);
     assert.equal(snapshot.accountBalances(day), balances);
     assert.deepEqual(balances.find(balance => balance.account === "Assets:Lots").amounts,

@@ -14,9 +14,13 @@ A refund reduces spending. Moving funds between your accounts is a transfer, not
 
 ## Read the overview
 
-Net worth and reconciliation status are current. Income, spending and the five recent transactions follow the selected period. A calendar week starts on Monday; the last seven days include today. Apply a past month or choose two inclusive dates. On a narrow screen the section title opens navigation.
+Net worth and reconciliation status are current. Income, spending and the three most recent transactions follow the selected period. A calendar week starts on Monday; the last seven days include today. Apply a past month or choose two inclusive dates. On a narrow screen the section title opens navigation.
 
-Net cash flow is income minus expenses. Fees increase spending. `≈` marks an estimate. Choose a display currency next to net worth. Flow amounts use the monthly average for the transaction month or the last available average. With daily rates only, the transaction date applies. Account balances use current rates.
+Expand income or spending to see categories. Select one to open History for the same dates. The recent list remembers whether it was collapsed on this device. Fees increase spending. `≈` marks an estimate. Choose a display currency next to net worth. Flow amounts use the monthly average for the transaction month or the last available average. With daily rates only, the transaction date applies. Account balances use current rates.
+
+## Account and category icons
+
+Select an icon to preview a different one. Reset clears both overrides in the draft. Only Create or Save writes changes; Cancel discards them. Optional `icon` and `color` strings on the `open` directive override inherited styling. No migration is required.
 
 ## Search history
 
@@ -34,7 +38,7 @@ Set the account type to investment. Record deposits and withdrawals, then update
 
 ## Rates
 
-The star marks the active rate per USD. The current rates view compares the book and local cache. Refreshing the cache uses the network; automatic refresh is a per-device setting. Filling missing monthly averages writes to the book after confirmation. Keep manual daily prices above the monthly averages section.
+Each currency shows the rate per USD used for net worth. Expand it to compare the book and device cache. Refreshing the cache uses the network; automatic refresh is a per-device setting. Expand past monthly averages to review missing entries. Fetching a preview does not write anything; confirm the proposed lines to save them. Keep manual daily prices above the monthly averages section.
 
 ## Files
 

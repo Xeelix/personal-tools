@@ -1,5 +1,9 @@
+import { styleEditor } from "./icon-picker";
+import { renderBadge } from "./appearance";
+import { appearanceOf } from "../domain/appearance";
+import { groupAmounts } from "../domain/book-snapshot";
 import { accountRootLabel, tf } from "../locale";
-import { setIcon } from "obsidian";
+import { setIcon, setTooltip } from "obsidian";
 import { availableOn, directoryRoots, type DirectoryEdit, type DirectoryKind } from "../domain/book";
 import { directoryTree, type DirectoryNode } from "../domain/directory-tree";
 import { FinanceFormModal, type FinanceFormOptions } from "./finance-modal";
@@ -12,9 +16,10 @@ import { formatUnits } from "../domain/market-prices";
 function iconButton(parent: HTMLElement, icon: string, label: string, cls: string) {
   const button = parent.createEl("button", {
     cls: "finance-control finance-directory-icon-button " + cls,
-    type: "button", attr: { "aria-label": label },
+    attr: { type: "button", "aria-label": label },
   });
   setIcon(button, icon);
+  setTooltip(button, label);
   return button;
 }
 
@@ -85,6 +90,7 @@ export class DirectoryView {
     };
     const accounts = loaded.book.catalog().accounts
       .filter(item => directoryRoots[kind].includes(item.account.split(":")[0]));
+    const byPath = new Map(accounts.map(account => [account.account, account]));
     const parents = new Set<string>();
     if (kind === "accounts") {
       for (const { account } of accounts)
@@ -122,6 +128,7 @@ export class DirectoryView {
       let path: HTMLInputElement;
       let date: HTMLInputElement;
       let currencies: HTMLInputElement | undefined;
+      let style: ReturnType<typeof styleEditor>;
       let type: ReturnType<typeof accountType> | undefined;
       let group = context?.path.split(":")[0] ?? directoryRoots[kind][0];
       let created: DirectoryEdit & { kind: "add" };
@@ -147,6 +154,7 @@ export class DirectoryView {
           }
           name = field(fields, tf($ => $.directory.name), "", "text", true);
           name.dataset.initialFocus = "";
+          style = styleEditor(fields, () => (context?.path ?? group) + ":", name, byPath);
           if (kind === "accounts") {
             currencies = field(fields, tf($ => $.directory.currenciesSeparatedByCommas), "");
             currencies.placeholder = tf($ => $.directory.allCurrencies);
@@ -171,7 +179,7 @@ export class DirectoryView {
             path.closest("details")!.open = true;
             throw Error(tf($ => $.directory.missingPath));
           }
-          created = { kind: "add", directory: kind, name: name.value,
+          created = { kind: "add", directory: kind, name: name.value, appearance: style(),
             account: (context?.path ?? group) + ":" + segment, date: date.value, currencies: currencies?.value ?? "",
             investment: group === "Assets" && type?.select.value === "investment" ? true : undefined };
           await plugin.saveDirectory(created);
@@ -187,8 +195,9 @@ export class DirectoryView {
       }, trigger);
     };
     const selectHistory = (path: string) => openHistory(kind === "accounts" ? { account: path } : { category: path });
-    const edit = (account: AccountInfo, key: string) => {
+    const edit = (account: AccountInfo, key: string, pickIcon = false) => {
       let name = account.label;
+      let style: ReturnType<typeof styleEditor>;
       let type: ReturnType<typeof accountType> | undefined;
       const selectInactive = !!account.closed && account.closed < today;
       launch(tf($ => $.directory[kind].edit), {
@@ -196,6 +205,7 @@ export class DirectoryView {
         render: (fields, setForm) => {
           const input = field(fields, tf($ => $.directory.name), name, "text", true);
           input.dataset.initialFocus = "";
+          style = styleEditor(fields, () => account.account, input, byPath, pickIcon);
           input.oninput = () => { name = input.value; };
           const identity = fields.createDiv("finance-form-identity");
           identity.createEl("span", { text: tf($ => $.directory.pathInBook) });
@@ -219,7 +229,7 @@ export class DirectoryView {
             saved: () => { reveal(account.account, !account.archived || selectInactive); refresh(); },
           });
         },
-        save: () => plugin.saveDirectory({ kind: "rename", account: account.account, name, expected: account,
+        save: () => plugin.saveDirectory({ kind: "rename", account: account.account, name, appearance: style(), expected: account,
           investment: type ? type.select.value === "investment" : undefined }),
         saved: () => { reveal(account.account, !!account.archived || selectInactive); refresh(); },
       }, key);
@@ -247,6 +257,11 @@ export class DirectoryView {
       const section = shell.createEl("section", { cls: "finance-directory-group" });
       const heading = section.createEl("h3");
       heading.createSpan({ text: accountRootLabel(group) });
+      if (kind === "accounts") {
+        const totals = groupAmounts(active.flatMap(item => balances.get(item.account) ?? []));
+        heading.createSpan({ cls: "finance-group-total", text: totals.map(({ number, currency }) =>
+          formatUnits(number) + " " + currency).join(" · ") });
+      }
       if (!active.length) section.createEl("p", {
         cls: "finance-directory-detail",
         text: kind === "accounts" ? tf($ => $.directory.noActiveAccounts) : tf($ => $.directory.noActiveCategories),
@@ -275,7 +290,7 @@ export class DirectoryView {
           branch.setAttribute("aria-expanded", String(!collapsed));
           branch.dataset.directoryFocus = "branch:" + actionKey;
           branch.onclick = () => toggle("branch:" + actionKey);
-        } else if (account) summary.createSpan("finance-directory-chevron-space");
+        }
         const nameKey = "name:" + actionKey;
         if (!account) {
           const branch = summary.createEl("button", { cls: "finance-directory-branch finance-directory-chevron", type: "button",
@@ -288,6 +303,13 @@ export class DirectoryView {
           text.createSpan({ text: tf($ => $.directory[kind].group), cls: "finance-directory-detail" });
           branch.onclick = () => toggle(nameKey);
         } else {
+          const face = account.declaration ? summary.createEl("button", { type: "button", cls: "finance-style-edit",
+            attr: { "aria-label": tf($ => $.directory.chooseIcon) + ": " + label } }) : summary.createSpan();
+          renderBadge(face, appearanceOf(path, byPath));
+          if (account.declaration) {
+            face.dataset.directoryFocus = "style:" + actionKey;
+            face.onclick = () => edit(account, face.dataset.directoryFocus!, true);
+          }
           const name = summary.createDiv("finance-directory-name");
           if (account.declaration) {
             const editable = name.createEl("button", { cls: "finance-directory-edit", text: label, type: "button" });
@@ -307,7 +329,12 @@ export class DirectoryView {
           }
         }
         const actions = row.createDiv("finance-directory-actions finance-directory-row-actions");
-        if (account) iconButton(actions, "history", tf($ => $.directory.historyFor, { name: label }), "finance-directory-history").onclick = () => selectHistory(path);
+        if (account) {
+          const history = iconButton(actions, "history", tf($ => $.directory.historyFor, { name: label }), "finance-directory-history");
+          history.onclick = () => selectHistory(path);
+          if (account.declaration) iconButton(actions, "pencil", tf($ => $.actions.edit) + ": " + label,
+            "finance-directory-pencil").onclick = () => edit(account, nameKey);
+        }
         const menuKey = "menu:" + actionKey;
         const menuToggle = iconButton(actions, "more-horizontal", tf($ => $.directory.actionsFor, { name: label }), "finance-directory-menu-toggle");
         menuToggle.dataset.directoryFocus = menuKey;

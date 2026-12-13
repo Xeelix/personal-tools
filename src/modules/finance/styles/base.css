@@ -124,10 +124,6 @@
   overflow-wrap: anywhere;
 }
 
-.finance-home-capital .finance-home-total {
-  font-size: clamp(1.85rem, 7cqi, 3rem);
-}
-
 .finance-home-total .finance-unit {
   margin: 0;
 }
@@ -152,8 +148,8 @@
 
 .finance-dashboard button.finance-home-expense {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) fit-content(45%);
-  grid-template-areas: "title amount" "meta amount";
+  grid-template-columns: auto minmax(0, 1fr) fit-content(45%);
+  grid-template-areas: "badge title amount" "badge meta amount";
   align-content: center;
   text-align: start;
   column-gap: var(--finance-space-2);

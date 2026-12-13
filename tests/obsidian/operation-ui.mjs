@@ -130,7 +130,7 @@ export async function verifyOperations(ev, wait, pressKey) {
   await ev("app.commands.commands['personal-tools:open'].callback()");
   await wait("document.querySelector('.finance-home-expense')?.textContent.includes('Покупка из тестовой формы')");
   assert.match(await ev("document.querySelector('.finance-home-capital .finance-home-total').textContent"), /245/);
-  assert.match(await ev("document.querySelector('.finance-home-spent .finance-home-total').textContent"), /−35/);
+  assert.match(await ev("document.querySelector('.finance-home-spent .finance-home-total').textContent"), /^35TRY$/);
   assert.match(await ev("document.querySelector('.finance-display-currency summary').textContent"), /TRY/);
   await open();
   await set("kind", "Сверка", "change");

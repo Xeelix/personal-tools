@@ -168,7 +168,7 @@ async function verifyInvestment(ev, wait, capture, pressKey) {
   await ev(details + ".querySelector('summary').click()");
   await set(type, "investment", "change");
   await capture("investment-settings");
-  await ev(form + ".requestSubmit()");
+  await ev(form + ".querySelector('button[type=submit]').click()");
   await wait(form + " === null && " + valuation);
   const chart = await ev("app.vault.adapter.read('personal-tools/finance/accounts.beancount.md')");
   const declaration = chart.match(/open Assets:Savings:Travel USD\n(?:[ \t]+[^\n]*\n)*/)?.[0] ?? "";
@@ -203,7 +203,7 @@ async function verifyInvestment(ev, wait, capture, pressKey) {
   await set(amount, "1234,56", "input");
   await wait(preview + "?.textContent.replace(/\\s/g,'').includes('1234,56')");
   await capture("investment-valuation");
-  await ev(form + ".requestSubmit()");
+  await ev(form + ".querySelector('button[type=submit]').click()");
   await wait(form + " === null");
   const journal = await ev("app.vault.adapter.read('personal-tools/finance/journal.beancount.md')");
   assert.match(journal, new RegExp(dayOffset(-1) + ' \\* .*\\n\\s+Assets:Savings:Travel\\s+1234\\.56 USD\\n\\s+Equity:Finance:Revaluation\\s+-1234\\.56 USD'));
@@ -244,7 +244,7 @@ async function verifyDirectory(ev, wait, escape) {
     await ev(add + ".click()");
     await wait(form);
     await fill("Название", name);
-    await ev(form + ".requestSubmit()");
+    await ev(form + ".querySelector('button[type=submit]').click()");
     const row = "Array.from(document.querySelectorAll('.finance-directory-item')).find(r => r.querySelector('.finance-directory-edit')?.textContent === ";
     await wait(row + JSON.stringify(name) + ")");
     const selected = row + JSON.stringify(name) + ")";
@@ -253,7 +253,7 @@ async function verifyDirectory(ev, wait, escape) {
     assert.equal(await ev("!!" + form + ".closest('.finance-directory-item')"), false);
     assert.equal(await ev(dom(".finance-form-identity code") + ".textContent"), path);
     await fill("Название", newName);
-    await ev(form + ".requestSubmit()");
+    await ev(form + ".querySelector('button[type=submit]').click()");
     await wait(row + JSON.stringify(newName) + ")");
     assert.ok((await ev(directoryFile)).includes(newName));
     if (screen === "accounts") {
@@ -261,7 +261,7 @@ async function verifyDirectory(ev, wait, escape) {
       await fill("Название", "Локальная несохранённая правка");
       const external = (await ev(accountsFile)).replace(newName, "Имя после Sync");
       await ev("app.vault.modify(app.vault.getAbstractFileByPath('personal-tools/finance/accounts.beancount.md'), " + JSON.stringify(external) + ")");
-      await ev(form + ".requestSubmit()");
+      await ev(form + ".querySelector('button[type=submit]').click()");
       await wait(dom(".finance-form-error") + "?.textContent.includes('Запись справочника изменилась')");
       assert.equal(await ev(form + ".querySelector('[data-initial-focus]').value"), "Локальная несохранённая правка");
       assert.equal(await ev(accountsFile), external);
@@ -302,7 +302,7 @@ async function verifyDirectory(ev, wait, escape) {
   await ev(form + ".querySelector('summary').click()");
   await fill("Путь внутри группы или записи", "Books");
   await fill("Валюты через запятую", "TRY");
-  await ev(form + ".requestSubmit()");
+  await ev(form + ".querySelector('button[type=submit]').click()");
   const books = directoryRow("Assets:Savings:Books");
   await wait(books);
   assert.equal(await ev(books + ".parentElement.parentElement.dataset.path"), "Assets:Savings");
@@ -326,7 +326,7 @@ async function verifyDirectory(ev, wait, escape) {
   await edit(home, true);
   assert.match(await ev(dom(".finance-form-context") + ".textContent"), /Дом.*в архив/);
   await ev(form + ".querySelector('button[type=submit]').focus()");
-  await ev(form + ".requestSubmit()");
+  await ev(form + ".querySelector('button[type=submit]').click()");
   const archivedHome = directoryRow("Expenses:Home", true);
   await wait(archivedHome + "?.closest('details').open && " + groceries + " && "
     + directoryControl(archivedHome, ".finance-directory-edit") + "?.disabled === false");
@@ -335,7 +335,7 @@ async function verifyDirectory(ev, wait, escape) {
   assert.equal(await ev(home + ".hasAttribute('data-account')"), false);
   assert.match(await ev(accountsFile), /archived:\s+TRUE/);
   await edit(archivedHome, true);
-  await ev(form + ".requestSubmit()");
+  await ev(form + ".querySelector('button[type=submit]').click()");
   await wait(home + "?.dataset.account === 'Expenses:Home' && " + archivedHome + "===null");
   assert.equal(await ev(journal), before);
   console.log("Дерево в Obsidian: раскрытие группы, окно создания, редактирование, конфликт Sync, архив/возврат и отдельная история.");
@@ -400,7 +400,7 @@ async function verifyCurrentPeriods(ev, wait, before, open, pressKey, setZone) {
   await setDate("from", dayOffset(1));
   assert.equal(await ev(fields("through") + ".value"), dayOffset(1));
   await apply();
-  assert.equal(await ev(expenseTotal + ".textContent.replace(/\\s/g,'')"), "−70TRY");
+  assert.equal(await ev(expenseTotal + ".textContent.replace(/\\s/g,'')"), "70TRY");
   assert.equal(await ev(recent + ".length"), 1);
   assert.match(await ev(recent + "[0].textContent"), /Будущая покупка/);
   await ev(dom(".finance-home-history-link") + ".click()");
@@ -418,7 +418,7 @@ async function verifyCurrentPeriods(ev, wait, before, open, pressKey, setZone) {
     assert.deepEqual(names.sort(), expected.map(([, title]) => title).sort());
     const expense = expected.reduce((sum, [, , amount]) => sum + amount, 0);
     const total = await ev("document.querySelector('.finance-home-spent .finance-home-total').textContent");
-    assert.equal(total.replaceAll(/\s/g, ""), (expense ? "−" : "") + expense + "TRY");
+    assert.equal(total.replaceAll(/\s/g, ""), expense + "TRY");
     await ev("document.querySelector('.finance-home-history-link').click()");
     await filterPanel(ev, wait, "Период");
     assert.deepEqual(await dates(), [start, end]);
@@ -444,7 +444,7 @@ async function verifyCurrentPeriods(ev, wait, before, open, pressKey, setZone) {
   await wait(select + "?.value === '2024-02'");
   await ev(monthApply + ".click()");
   await wait(recent + ".length === 2");
-  assert.equal((await ev(expenseTotal + ".textContent")).replaceAll(/\s/g, ""), "−70TRY");
+  assert.equal((await ev(expenseTotal + ".textContent")).replaceAll(/\s/g, ""), "70TRY");
   await ev(dom(".finance-home-history-link") + ".click()");
   await filterPanel(ev, wait, "Период");
   assert.deepEqual(await dates(), ["2024-02-01", "2024-02-29"]);
@@ -453,10 +453,9 @@ async function verifyCurrentPeriods(ev, wait, before, open, pressKey, setZone) {
   await choose("week");
   await wait(recent + "[0]?.textContent.includes('Покупка сегодня')");
   await choose("month");
-  await wait(select + "?.value === '2024-02' && " + recent + ".length === 2");
+  await wait(select + "?.value === " + JSON.stringify(month.slice(0, 7)));
   await openPeriod();
-  await ev(next + ".click()");
-  await wait(select + "?.value === '2024-04'");
+  await ev(previous + ".click()");
   await choose("week");
   await wait(recent + "[0]?.textContent.includes('Покупка сегодня')");
   const line = journal.split("\n").findIndex(text => text.includes('"Покупка сегодня"')) + 1;
@@ -599,8 +598,8 @@ async function verifyHistoryLayout(ev, wait, capture, resize) {
     const expense = dom('.finance-history-entry[data-kind="expense"] .finance-history-entry-toggle');
     assert.deepEqual(await ev(`['paddingInlineStart','paddingInlineEnd'].map(k=>getComputedStyle(${expense})[k])`), ["8px", "8px"]);
     const expenseColor = theme === "light" ? "rgb(157, 76, 70)" : "rgb(232, 168, 158)";
-    assert.equal(await ev(`getComputedStyle(${expense}, '::before').backgroundColor`), expenseColor,
-      "Цвет полоски из книги применяется в текущей теме");
+    assert.equal(await ev(`getComputedStyle(${expense}.querySelector('.finance-history-icon')).color`), expenseColor,
+      "Цвет типа операции из книги применяется в текущей теме");
     for (const width of screenshots ? [1920, 1280, 860, 768, 375] : [860, 375]) {
       await resize(width, 850, width === 375);
       await wait("innerWidth === " + width);
@@ -1053,7 +1052,7 @@ async function verify(call) {
     await wait(form + "===null && document.activeElement === " + button);
     assert.equal(await ev(noBook), true);
     await openSetup();
-    await ev(form + ".requestSubmit()");
+    await ev(form + ".querySelector('button[type=submit]').click()");
     const firstAccount = byText(".finance-dashboard button", "Добавить первый счёт");
     await wait(firstAccount);
     assert.equal(await ev(noBook), false);
@@ -1074,7 +1073,7 @@ async function verify(call) {
         field.dispatchEvent(new Event("input", { bubbles: true }));
       }
     })()`);
-    await ev(form + ".requestSubmit()");
+    await ev(form + ".querySelector('button[type=submit]').click()");
     const openingBalance = byText(".finance-dashboard button", "Внести начальный остаток");
     await wait(openingBalance);
     assert.equal(await ev(journal), "");
@@ -1109,6 +1108,65 @@ async function verify(call) {
   }
   await ev(open);
   await wait("document.querySelector('.finance-home-total')?.textContent && document.querySelector('.finance-home-range')");
+  if (process.argv.includes("--flow")) {
+    const click = selector => ev(dom(selector) + ".click()");
+    const capital = () => ev(dom(".finance-home-capital") + ".textContent");
+    const before = await capital();
+    assert.equal(await ev("document.querySelectorAll('.finance-home [data-total=net]').length"), 0);
+    for (const mode of ["week", "month"]) {
+      await click(`.finance-display-period [data-period=${mode}]`);
+      assert.equal(await capital(), before);
+    }
+    await click(".finance-home-spent button");
+    await wait(dom(".finance-home-spent button") + ".getAttribute('aria-expanded')==='true'");
+    await click(".finance-recent-toggle");
+    await showTab(ev, wait, "accounts");
+    await click(".finance-style-edit");
+    await wait(dom(".finance-icon-library"));
+    await click("[data-finance-icon=coffee]");
+    await click("[data-finance-color=violet]");
+    await click(".finance-data-form button[type=submit]");
+    await wait(dom('.finance-style-edit .finance-badge[data-icon=coffee][data-color=violet]'));
+    await showTab(ev, wait, "categories");
+    await wait(dom(".finance-directory .finance-badge"));
+    const groupButton = dom(".finance-directory-branch");
+    await ev(`${groupButton}.focus()`);
+    await ev(frame);
+    const check = await ev(`(()=>{const h=document.querySelector('.finance-directory-history');return [getComputedStyle(${groupButton}).textDecorationLine,h.innerText.trim(),h.scrollHeight<=h.clientHeight+1,!!h.getAttribute('aria-label')]})()`);
+    assert.deepEqual(check, ['none','',true,true]);
+
+    const categoryFile = "app.vault.adapter.read('personal-tools/finance/categories.beancount.md')";
+    const original = await ev(categoryFile);
+    await click(".finance-directory-add-child");
+    await wait(dom(".finance-data-form"));
+    await ev(`{const form=document.querySelector('.finance-data-form'), input=form.querySelector('input[type=text]');
+      input.value='Test'; input.dispatchEvent(new Event('input',{bubbles:true}));
+      window.pickerSubmits=0;form.addEventListener('submit',()=>window.pickerSubmits++,true);}`);
+    for (const selector of [".finance-preview button", ".finance-icon-library [data-finance-icon=coffee]",
+      "[data-finance-color=mint]", ".finance-style-reset"]) await click(selector);
+    await ev(dom(".finance-icon-library input") + ".focus()");
+    await pressKey("Enter", "Enter", 13, 0, { text: "\r", nativeVirtualKeyCode: 36 });
+    assert.equal(await ev("window.pickerSubmits"), 0);
+    assert.equal(await ev("document.querySelectorAll('.finance-style-grid [aria-pressed=true]').length"), 0);
+    await click(".finance-form-actions button[type=button]");
+    assert.equal(await ev(categoryFile), original);
+
+    await showTab(ev, wait, "rates");
+    assert.equal(await ev("document.querySelectorAll('.finance-quote .finance-badge').length"), 3);
+    await click(".finance-monthly summary");
+    await showTab(ev, wait, "home");
+    assert.equal(await ev(dom(".finance-recent-toggle") + ".getAttribute('aria-expanded')"), "false");
+    await click(".finance-recent-toggle");
+    await click(".finance-home-history-link");
+    await wait(dom(".finance-history-chip"));
+    for (const width of [860, 375]) {
+      await ev("app.workspace.leftSplit.collapse();app.workspace.rightSplit.collapse()");
+      await resize(width, 800, width === 375);
+      await ev(frame);
+      assert.equal(await ev("Array.from(document.querySelectorAll('.finance-dashboard')).every(e=>e.scrollWidth<=e.clientWidth+1)"), true);
+    }
+    return;
+  }
   if (historyOnly) {
     await chooseCurrency(ev, wait, "TRY");
     await ev(`window.financeQaBook=app.workspace.getLeavesOfType('personal-tools-dashboard')[0].view.loaded.book;
@@ -1129,14 +1187,8 @@ async function verify(call) {
     assert.equal(await ev("document.querySelector('.finance-tab-panel').getAttribute('aria-label')"), null,
       "Имя панели не создаёт лишних всплывающих подсказок");
     assert.equal(await ev("document.getElementById(document.querySelector('.finance-tab-panel').getAttribute('aria-labelledby'))?.textContent"), "Обзор");
-    await showTab(ev, wait, "rates");
-    assert.deepEqual(await ev("[...document.querySelectorAll('.finance-rates-modes button')].map(b=>[b.textContent,b.getAttribute('aria-pressed')])"),
-      [['Средние за месяц','true'],['Текущие','false']]);
-    await showTab(ev, wait, "home");
     assert.equal(await ev("document.querySelector('.finance-quick-expense').classList.contains('mod-cta')"), false,
       "В v3 действие + Расход не имеет постоянной заливки");
-    assert.equal(await ev("document.querySelectorAll('.finance-home [data-total=net]').length"), 1,
-      "В обзоре есть разница доходов и расходов");
     await chooseCurrency(ev, wait, "TRY");
     const before = await ev("app.vault.adapter.read('personal-tools/finance/journal.beancount.md')");
     assert.equal(await ev("document.querySelector('.finance-home-range')?.tagName"), "BUTTON",
@@ -1256,13 +1308,7 @@ async function verify(call) {
   await cache(sampleCache);
   await ev(dom(".finance-home-rates-link") + ".click()");
   await wait(tab("rates") + "?.getAttribute('aria-selected') === 'true'");
-  await ev(byText(".finance-rates-modes button", "Текущие") + ".click()");
-  const rate = (currency, source) => dom('.finance-rates tr[data-currency="' + currency + '"] .finance-rate-' + source);
-  assert.equal(await ev(rate("TRY", "book") + ".textContent"), "35");
-  assert.equal(await ev(rate("TRY", "local") + ".textContent"), "36,125*");
-  assert.equal(await ev(rate("RUB", "book") + ".textContent"), "—");
-  assert.match(await ev(rate("RUB", "local") + ".textContent"), /80.*Устарел/);
-  assert.equal(await ev(rate("USDT", "local") + ".textContent"), "—");
+  assert.equal(await ev(dom('.finance-quote[data-currency="TRY"] .finance-rate-value') + ".textContent"), "36,125");
   const quoteToggle = dom('[data-rates-focus="quote-TRY"]');
   const quoteDetails = `document.getElementById(${quoteToggle}.getAttribute('aria-controls'))`;
   assert.equal(await ev(quoteDetails + ".hidden"), true);
@@ -1277,23 +1323,9 @@ async function verify(call) {
   await ev(dom(".finance-rates-settings summary") + ".click()");
   await ev(auto + ".click()");
   assert.equal(await ev("app.loadLocalStorage('personal-tools:auto-rates')"), "off");
-  await ev(byText(".finance-rates-modes button", "Средние за месяц") + ".click()");
-  assert.match(await ev(rate("RUB", "book") + ".textContent"), /82,076973/);
-  assert.equal(await ev(rate("RUB", "local") + "===null"), true);
-  const fillRates = dom(".finance-complete-rates");
-  const openRateConfirmation = () => ev(`${fillRates}.focus(); ${fillRates}.click()`);
-  await openRateConfirmation();
-  const confirmation = dom(".finance-form-modal .finance-data-form");
-  await wait(confirmation);
-  await ev(byText(".finance-data-form button", "Отмена") + ".click()");
-  await wait(confirmation + "===null");
+  await ev(dom(".finance-monthly summary") + ".click()");
+  assert.equal(await ev(dom(".finance-complete-rates") + "===null"), true, "Нет пропусков — нет записи");
   assert.equal(await ev("app.vault.read(" + priceFile + ")"), priorPrices);
-  await openRateConfirmation();
-  await wait(confirmation);
-  await ev(confirmation + ".requestSubmit()");
-  await wait(confirmation + "===null");
-  assert.equal(await ev("app.vault.read(" + priceFile + ")"), priorPrices);
-  await ev(byText(".finance-rates-modes button", "Текущие") + ".click()");
   assert.equal(await ev(auto + ".checked"), false);
   await cache(originalCache);
   await showTab(ev, wait, "home");
@@ -1419,13 +1451,13 @@ async function verify(call) {
   await capture("new-category-narrow");
   await ev(byText(".finance-data-form button", "Отмена") + ".click()");
   await chooseNarrowSection("rates");
-  await ev(dom('[data-rates-focus="daily"]') + ".click()");
+  await ev(dom(".finance-monthly") + ".open=true");
   const rateTable = dom(".finance-rates-table");
   for (const width of [375, 320]) {
     await resize(width, 780, true);
     await wait(`innerWidth === ${width}`);
     assert.equal(await ev(rateTable + ".scrollWidth <= " + rateTable + ".clientWidth + 1"), true);
-    assert.equal(await ev(`Array.from(${rateTable}.querySelectorAll('.finance-rate-value')).every(x => x.scrollWidth <= x.clientWidth+1)`), true);
+    assert.equal(await ev(`Array.from(document.querySelectorAll('.finance-rate-value')).every(x => x.scrollWidth <= x.clientWidth+1)`), true);
     assert.ok(await ev(`${quoteToggle}.getBoundingClientRect().width >= 44 && ${quoteToggle}.getBoundingClientRect().height >= 44`));
   }
   await resize(375, 780, true);

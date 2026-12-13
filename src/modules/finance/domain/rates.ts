@@ -366,13 +366,14 @@ export function displayExchangeDifference({ numerator, denominator }: Ratio, pla
   return { sign, text: !sign ? "0" : rounded === 0n ? "< 0" + separator + "0".repeat(places - 1) + "1" : "≈ " + amount };
 }
 
-export async function fillHistory(source: string, today: string, request: RequestBytes) {
+export function historyPlan(source: string, today: string) {
   const layout = historyLayout(source);
   if (layout.conflict) throw layout.conflict;
   const known = layout.months;
   const missing: string[] = [];
   const requested = new Map<string, FxUnit[]>();
-  for (const month of closeMonths(today, [...known.keys()].sort()[0])) {
+  const months = closeMonths(today, [...known.keys()].sort()[0]);
+  for (const month of months) {
     const units: FxUnit[] = [];
     for (const unit of fxUnits) {
       if (known.get(month)?.[unit]) continue;
@@ -382,7 +383,13 @@ export async function fillHistory(source: string, today: string, request: Reques
     }
     if (units.length) requested.set(month, units);
   }
-  if (!requested.size) return { source, added: 0, missing };
+  return { layout, requested, missing, months };
+}
+
+export async function fillHistory(source: string, today: string, request: RequestBytes) {
+  const { layout, requested, missing } = historyPlan(source, today);
+  const added: string[] = [];
+  if (!requested.size) return { source, added, missing };
   const fiat = [...requested].filter(([, units]) => units.some(unit => unit !== "USDT")).map(([month]) => month);
   const range = async (id: string) => {
     const from = shift(monthBounds(fiat[0]).first, -14);
@@ -401,7 +408,6 @@ export async function fillHistory(source: string, today: string, request: Reques
   ]);
   const additions = new Map<number, string[]>();
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
-  let added = 0;
   for (const [month, units] of requested) {
     const averages: Partial<Record<FxUnit, number>> = usd.status === "fulfilled" && lira.status === "fulfilled"
       ? fiatAverage(month, usd.value, lira.value) ?? {} : {};
@@ -419,11 +425,11 @@ export async function fillHistory(source: string, today: string, request: Reques
         const group = additions.get(at) ?? [];
         group.push(date + " price USD " + value.toFixed(6).replace(/\.?0+$/, "") + " " + unit);
         additions.set(at, group);
-        added++;
+        added.push(group[group.length - 1]);
       }
     }
   }
-  if (!added) return { source, added, missing };
+  if (!added.length) return { source, added, missing };
   let result = source;
   for (const [at, group] of [...additions].sort(([a], [b]) => b - a)) {
     if (at === source.length && layout.header < 0) group.unshift(historyHeader);

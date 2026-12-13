@@ -55,24 +55,9 @@ export async function verifyModules(ev, wait, today, locale, movePointer) {
   const inside = selector => `(${dashboard})?.querySelector('${selector}')`;
   const row = inside('.finance-home-expense');
   await wait(row);
-  const spacing = await ev(`(() => {
-    const root = ${dashboard};
-    const box = selector => root.querySelector(selector).getBoundingClientRect();
-    const title = box('.finance-home-recent h2');
-    return { offset: box('.finance-home-expense-title').left - title.left,
-      gap: box('.finance-home-expense').top - box('.finance-home-recent .finance-home-section-header').bottom };
-  })()`);
   await ev(`${inside('.finance-tab[data-tab="rates"]')}.click()`);
-  await wait(inside('[data-rates-focus="daily"]'));
-  await ev(`${inside('[data-rates-focus="daily"]')}.click()`);
-  await wait(inside('.finance-rates-daily td'));
-  const rates = await ev(`(() => {
-    const table = ${inside('.finance-rates-daily')};
-    return { gap: table.closest('.finance-rates').clientWidth - table.offsetWidth,
-      borders: [...table.querySelectorAll('td, th')].some(cell => parseFloat(getComputedStyle(cell).borderInlineEndWidth) > 0) };
-  })()`);
-  assert.ok(Math.abs(spacing.offset) <= 1 && spacing.gap >= 0 && spacing.gap <= 8);
-  assert.ok(Math.abs(rates.gap) <= 1 && !rates.borders);
+  await wait(inside('.finance-quote'));
+  assert.equal(await ev(`${inside('.finance-monthly')}.open`), false);
   await ev(`${inside('.finance-tab[data-tab="home"]')}.click()`);
   await wait(row);
   await ev(`(${dashboard}).querySelectorAll('.finance-home-expense')[1].click()`);

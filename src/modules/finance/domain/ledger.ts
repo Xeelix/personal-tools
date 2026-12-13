@@ -1,3 +1,4 @@
+import { validColor, validIcon } from "./appearance";
 import { tf } from "../locale";
 import { initSync, parse, format, type DirectiveJson, type BeancountError, type CellValue, type FormatResult, type Ledger, type PositionValue } from "@rustledger/wasm";
 
@@ -476,7 +477,7 @@ function directoryName(raw: string) {
   return JSON.stringify(name);
 }
 
-function editOpenMetadata(source: string, line: number, account: string, key: "name" | "archived" | "investment", value?: string) {
+function editOpenMetadata(source: string, line: number, account: string, key: "name" | "archived" | "investment" | "icon" | "color", value?: string) {
   const lines = source.split("\n");
   const opening = lines[line - 1];
   const declaration = /^\d{4}-\d{2}-\d{2}[ \t]+open[ \t]+([^\s;]+)/.exec(opening ?? "");
@@ -510,6 +511,10 @@ function editOpenMetadata(source: string, line: number, account: string, key: "n
 export function directoryCandidate(files: Book, edit: DirectoryEdit) {
   let path: string;
   let after: string;
+  const style = edit.kind === "archive" ? undefined : edit.appearance;
+  const keys = ["icon", "color"] as const;
+  if (style && ((style.icon !== undefined && !validIcon(style.icon)) ||
+      (style.color !== undefined && !validColor(style.color)))) throw Error(tf($ => $.directory.invalidStyle));
   if (edit.kind === "add") {
     const account = edit.account.trim();
     if (!directoryRoots[edit.directory].includes(account.split(":")[0]))
@@ -526,14 +531,15 @@ export function directoryCandidate(files: Book, edit: DirectoryEdit) {
     const name = directoryName(edit.name);
     const label = edit.name.trim() === account.split(":").at(-1) ? "" : "\n  name: " + name;
     const investment = edit.investment ? "\n  investment: TRUE" : "";
-    after = appendDirectives(files[path], [opening.text + label + investment]).after;
+    const appearance = keys.map(key => style?.[key] ? `\n  ${key}: "${style[key]}"` : "").join("");
+    after = appendDirectives(files[path], [opening.text + label + investment + appearance]).after;
   } else {
     const snapshot = new BookSnapshot(files);
     try {
       const current = snapshot.catalog().accounts.find(item => item.account === edit.account);
       const { expected } = edit;
       if (!current?.declaration || current.declaration.path !== expected.declaration?.path ||
-          current.opened !== expected.opened || current.label !== expected.label || current.archived !== expected.archived ||
+          keys.some(key => current[key] !== expected[key]) || current.opened !== expected.opened || current.label !== expected.label || current.archived !== expected.archived ||
           (expected.investment !== undefined && current.investment !== expected.investment))
         throw Error(tf($ => $.validation.staleDirectoryEntry));
       path = current.declaration.path;
@@ -546,6 +552,10 @@ export function directoryCandidate(files: Book, edit: DirectoryEdit) {
         if (edit.name.trim() !== current.label) {
           const label = edit.name.trim() === edit.account.split(":").at(-1) ? undefined : name;
           after = editOpenMetadata(after, line, edit.account, "name", label);
+        }
+        if (style) for (const key of keys) {
+          if (style[key] !== current[key]) after = editOpenMetadata(after, line, edit.account, key,
+            style[key] ? JSON.stringify(style[key]) : undefined);
         }
         if (edit.investment !== undefined && edit.investment !== current.investment) {
           if (edit.investment && !edit.account.startsWith("Assets:"))

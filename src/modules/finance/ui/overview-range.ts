@@ -17,7 +17,7 @@ export function renderOverviewRange(parent: HTMLElement, id: string, selection: 
   setIcon(trigger.createSpan({ cls: "finance-action-icon", attr: { "aria-hidden": "true" } }), "chevron-down");
   const popup = anchor.createDiv({ cls: "finance-popup finance-overview-period", attr: { id } });
   popup.createEl("h3", { text: tf($ => $.dashboard.period.title) });
-  const modes = popup.createDiv({ cls: "finance-range-actions finance-display-period" });
+  const modes = parent.createDiv({ cls: "finance-display-period" });
   const shortcuts = popup.createDiv({ cls: "finance-range-actions" });
   const months = popup.createDiv();
   const manual = popup.createEl("details");
@@ -84,7 +84,7 @@ export function renderOverviewRange(parent: HTMLElement, id: string, selection: 
     selection.draft = { ...(selection.custom ?? { from: "", through: "" }), endEdited: !!selection.custom };
     sync();
     trackOutside();
-    (modes.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? modes.querySelector("button"))?.focus({ preventScroll: true });
+    shortcuts.querySelector("button")?.focus({ preventScroll: true });
   };
   cancel.onclick = close;
   let tabbing = false;

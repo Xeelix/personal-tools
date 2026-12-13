@@ -1,3 +1,4 @@
+import type { Appearance } from "./appearance";
 import { tf } from "../locale";
 import { financeFolder } from "../../../core/paths";
 
@@ -43,12 +44,13 @@ export function bookPaths(files: Book): ActiveBookPaths {
 }
 
 export type DirectoryKind = "accounts" | "categories";
+
 export type DirectoryEdit =
-  | { kind: "add"; directory: DirectoryKind; account: string; name: string; date: string; currencies: string; investment?: boolean }
-  | { kind: "rename"; account: string; name: string; expected: DirectoryMetadata; investment?: boolean }
+  | { kind: "add"; directory: DirectoryKind; account: string; name: string; date: string; currencies: string; investment?: boolean; appearance?: Appearance }
+  | { kind: "rename"; account: string; name: string; expected: DirectoryMetadata; investment?: boolean; appearance?: Appearance }
   | { kind: "archive"; account: string; archived: boolean; expected: DirectoryMetadata };
 
-export type DirectoryMetadata = {
+export type DirectoryMetadata = Appearance & {
   label: string;
   opened: string | null;
   archived: boolean;

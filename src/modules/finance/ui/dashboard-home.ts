@@ -1,12 +1,14 @@
+import { operationBadge, renderBadge } from "./appearance";
+import { appearanceOf } from "../domain/appearance";
 import { dateFormat, tf } from "../locale";
 import { fxUnits } from "../domain/rates";
 import { Notice, setIcon } from "obsidian";
-import { netCashFlow, type CashFlowEstimate, type HistoryFeedEntry } from "../domain/book-snapshot";
+import { type AccountInfo, type CashFlowEstimate, type HistoryFeedEntry } from "../domain/book-snapshot";
 import { historyAmount, historyKinds } from "../domain/history";
 import type { AccountCatalog, CapitalEstimate } from "../domain/ledger";
 import type { Finance } from "../finance";
 import type { LoadedBook } from "../finance";
-import { formatCashFlowValue, formatEstimate } from "../domain/market-prices";
+import { formatEstimate } from "../domain/market-prices";
 import { monthReportRange, periodStart, type ReportPeriod } from "../domain/report-period";
 import { renderOverviewRange, type OverviewSelection } from "./overview-range";
 
@@ -30,16 +32,21 @@ function rateMonthLabel(month: string) {
   return monthLabel.format(new Date(month + "-01")) + " " + month.slice(0, 4);
 }
 
-function renderAmount(parent: HTMLElement, text: string, currency: string, tone?: string) {
+function renderAmount(parent: HTMLElement, text: string, currency: string) {
   parent.empty();
   const value = parent.createDiv({ cls: "finance-home-total" });
-  if (tone) value.addClass(tone);
   value.createSpan({ text });
   value.createSpan({ cls: "finance-unit", text: currency });
 }
 
 function usesRates(total: CapitalEstimate) {
   return Boolean(total.monthlyRates?.length || total.usedDailyRates);
+}
+
+function flowText(total: CapitalEstimate, currency: string) {
+  if (total.value === undefined) return "—";
+  const partial = total.missing.length || total.conflicts.length;
+  return (partial || usesRates(total) ? "≈ " : "") + formatEstimate(total.value, currency);
 }
 
 function estimate(
@@ -51,8 +58,7 @@ function estimate(
   if (kind === "capital") {
     renderAmount(parent, total.value === undefined ? "—" : "≈ " + formatEstimate(total.value, currency), currency);
   } else {
-    const { text, tone } = formatCashFlowValue(total.value, currency, kind === "expenses" ? "out" : "in", incomplete || usesRates(total));
-    renderAmount(parent, text, currency, tone);
+    renderAmount(parent, flowText(total, currency), currency);
   }
   if (total.value !== undefined && incomplete)
     parent.createDiv({ cls: "finance-home-rate-note", text: tf($ => $.labels.partial) });
@@ -85,10 +91,11 @@ function estimate(
 }
 
 function renderRecentOperation(
-  list: HTMLUListElement, item: HistoryFeedEntry, labels: ReadonlyMap<string, string>, today: string, showInHistory: () => void,
+  list: HTMLUListElement, item: HistoryFeedEntry, accounts: ReadonlyMap<string, AccountInfo>, labels: ReadonlyMap<string, string>, today: string, showInHistory: () => void,
 ) {
   const row = list.createEl("li").createEl("button", { cls: "finance-home-expense", type: "button",
     attr: { "data-kind": item.summary.kind, "data-history-id": String(item.id) } });
+  operationBadge(row, item.summary, accounts);
   const kind = tf($ => $.kinds[item.summary.kind]);
   const title = item.narration === "Операция" ? tf($ => $.history.transaction) :
     item.narration === historyKinds[item.summary.kind] ? kind : item.narration || item.payee || kind;
@@ -110,6 +117,13 @@ function renderRecentOperation(
   row.onclick = showInHistory;
 }
 
+function currencyLabel(currency: string) {
+  if (!/^[A-Z]{3}$/.test(currency)) return currency === "USDT" ? "₮ USDT" : currency;
+  const symbol = new Intl.NumberFormat(undefined, { style: "currency", currency, currencyDisplay: "narrowSymbol" })
+    .formatToParts(1).find(part => part.type === "currency")?.value;
+  return symbol && symbol !== currency ? `${symbol} ${currency}` : currency;
+}
+
 function renderCurrency(root: HTMLElement, catalog: AccountCatalog, plugin: Finance) {
   const chooser = root.createEl("details", { cls: "finance-display-currency" });
   const summary = chooser.createEl("summary", { cls: "finance-silent-label finance-control", attr: { tabindex: "0" } });
@@ -125,7 +139,7 @@ function renderCurrency(root: HTMLElement, catalog: AccountCatalog, plugin: Fina
   const options = new Map<string, HTMLButtonElement>();
   for (const currency of currencies) {
     const option = choices.createEl("button", {
-      text: currency, type: "button", cls: "finance-currency-option finance-quiet",
+      text: currencyLabel(currency), type: "button", cls: "finance-currency-option finance-quiet",
       attr: { "data-currency": currency },
     });
     setIcon(option.createSpan({ cls: "finance-currency-mark", attr: { "aria-hidden": "true" } }), "check");
@@ -164,7 +178,7 @@ function renderCurrency(root: HTMLElement, catalog: AccountCatalog, plugin: Fina
     summary.focus({ preventScroll: true });
   };
   return (currency: string) => {
-    code.setText(currency);
+    code.setText(currencyLabel(currency));
     summary.setAttribute("aria-label", tf($ => $.dashboard.currency.valuationWithCode, { currency: currency }));
     for (const [unit, option] of options)
       option.setAttribute("aria-pressed", String(currency === unit));
@@ -178,7 +192,8 @@ export function renderDashboardHome(
   catalog: AccountCatalog,
   today: string,
   selection: OverviewSelection,
-  onShowHistory: (target?: { id: number; from: string; through: string }) => void,
+  onShowHistory: (target?: { from: string; through: string } & ({ id: number } | { category: string })) => void,
+  onShowAccounts: () => void,
   onShowRates: () => void,
   repaint: () => void,
   previousRange?: ReturnType<typeof renderOverviewRange>,
@@ -193,6 +208,7 @@ export function renderDashboardHome(
   }
   const { book } = loaded;
   const end = new Date(today);
+  const accounts = new Map(catalog.accounts.map(item => [item.account, item]));
   const labels = new Map(catalog.accounts.map(account => [account.account, account.label]));
   const capitalHeading = root.id + "-capital";
   const summary = root.createEl("section", { cls: "finance-home-summary", attr: { "aria-labelledby": capitalHeading } });
@@ -200,14 +216,19 @@ export function renderDashboardHome(
   summaryHeader.createEl("h2", { text: tf($ => $.dashboard.netWorthToday), cls: "finance-home-metric-label", attr: { id: capitalHeading } });
   const paintCurrency = renderCurrency(summaryHeader, catalog, plugin);
   const capital = summary.createDiv({ cls: "finance-home-capital finance-home-metric" });
-  summary.createDiv({ cls: "finance-muted", text: tf($ => $.dashboard.valuationDate, { date: dateLabel.format(end) }) });
+  const links = summary.createDiv("finance-section-header");
+  links.createSpan({ cls: "finance-muted", text: tf($ => $.dashboard.valuationDate, { date: dateLabel.format(end) }) });
+  const accountsLink = links.createEl("button", { type: "button", cls: "finance-control finance-accounts-link",
+    text: tf($ => $.directory.accounts.title) });
+  setIcon(accountsLink.createSpan("finance-action-icon"), "arrow-right");
+  accountsLink.onclick = onShowAccounts;
 
   const activity = keptActivity ?? root.createEl("section", { cls: "finance-home-activity finance-silent-label", attr: { "aria-label": tf($ => $.dashboard.incomeAndExpenses) } });
   if (keptActivity) root.insertBefore(summary, keptActivity);
   const activityHeader = keptHeader ?? activity.createDiv({ cls: "finance-section-header finance-home-section-header" });
   if (!keptHeader) activityHeader.createEl("h2", { text: tf($ => $.dashboard.incomeAndExpenses) });
   const editor = previousRange ?? renderOverviewRange(activityHeader, root.id + "-range", selection, repaint, plugin.checkLocalDay.bind(plugin));
-  if (!keptHeader && previousRange) activityHeader.append(editor.anchor);
+  if (!keptHeader && previousRange) activityHeader.append(editor.anchor, editor.modes);
   const periodControl = editor.modes;
   periodControl.empty();
   const periodButtons = new Map<ReportPeriod, HTMLButtonElement>();
@@ -220,7 +241,8 @@ export function renderDashboardHome(
       try {
         plugin.setDisplayPeriod(period);
         selection.custom = undefined;
-        editor.close();
+        selection.month = undefined;
+        if (selection.draft) editor.close();
         paintHome();
       } catch (error) {
         new Notice(tf($ => $.dashboard.period.saveFailed, { detail: String(error) }));
@@ -271,15 +293,51 @@ export function renderDashboardHome(
     ? { from: periodStart(today, "week"), through: today }
     : monthReportRange(today, selectedMonth()));
 
-  const flowMetrics = activity.createDiv({ cls: "finance-home-flow" });
-  const flowMetric = (label: string, kind: string, cls: string) => {
+  const flowMetrics = activity.createDiv("finance-home-flow");
+  const flowMetric = (kind: "income" | "expenses", cls: string) => {
     const metric = flowMetrics.createDiv({ cls: "finance-home-metric " + cls, attr: { "data-total": kind } });
-    metric.createSpan({ text: label, cls: "finance-home-metric-label" });
-    return metric.createDiv({ cls: "finance-home-valuation" });
+    const button = metric.createEl("button", { type: "button", cls: "finance-quiet finance-flow-toggle",
+      attr: { "aria-expanded": "false" } });
+    const incoming = kind === "income";
+    const arrow = button.createSpan({ cls: "finance-direction", attr: { "aria-hidden": "true" } });
+    setIcon(arrow, incoming ? "arrow-down-left" : "arrow-up-right");
+    button.createSpan({ text: tf($ => $.labels[kind]), cls: "finance-home-metric-label" });
+    const value = button.createSpan("finance-home-valuation");
+    setIcon(button.createSpan({ cls: "finance-disclosure", attr: { "aria-hidden": "true" } }), "chevron-right");
+    const list = metric.createDiv("finance-flow-parts");
+    const collapse = () => {
+      list.hidden = true;
+      list.empty();
+      button.setAttribute("aria-expanded", "false");
+    };
+    collapse();
+    button.onclick = () => {
+      if (!list.hidden) return collapse();
+      if (!plugin.isCurrent(loaded)) { new Notice(tf($ => $.history.staleEntry)); return; }
+      const { from, through } = range();
+      const currency = plugin.displayCurrency;
+      try {
+        const parts = book.categoryFlow(from, through, currency, kind, plugin.rates.cachedRates());
+        for (const [category, total] of parts) {
+          const row = list.createEl("button", { type: "button", cls: "finance-quiet finance-category-flow" });
+          renderBadge(row, appearanceOf(category, accounts));
+          row.createSpan({ text: accountLabel(category, labels), attr: { title: category } });
+          const amount = row.createSpan("finance-home-valuation");
+          if (total.missing.length || total.conflicts.length) amount.setText("— · " + tf($ => $.labels.partial));
+          else amount.setText(flowText(total, currency) + " " + currency);
+          row.onclick = () => onShowHistory({ category, from, through });
+        }
+        if (!parts.size) list.createEl("small", { text: tf($ => $.dashboard.noRecentTransactions) });
+      } catch (error) {
+        list.createEl("small", { text: tf($ => $.dashboard.valuationFailed, { detail: String(error) }), attr: { role: "alert" } });
+      }
+      list.hidden = false;
+      button.setAttribute("aria-expanded", "true");
+    };
+    return { value, collapse };
   };
-  const income = flowMetric(tf($ => $.labels.income), "income", "finance-home-income");
-  const expenses = flowMetric(tf($ => $.labels.expenses), "expenses", "finance-home-spent");
-  const net = flowMetric(tf($ => $.labels.difference), "net", "finance-home-net");
+  const income = flowMetric("income", "finance-home-income");
+  const expenses = flowMetric("expenses", "finance-home-spent");
   const rates = activity.createEl("button", {
     cls: "finance-control finance-home-rates-link", text: tf($ => $.dashboard.checkExchangeRates), type: "button",
   });
@@ -287,7 +345,10 @@ export function renderDashboardHome(
 
   const recent = root.createEl("section", { cls: "finance-home-recent" });
   const recentHeader = recent.createDiv({ cls: "finance-section-header finance-home-section-header" });
-  recentHeader.createEl("h2", { text: tf($ => $.dashboard.recentTransactions) });
+  const recentKey = "personal-tools:finance-recent-collapsed";
+  const toggle = recentHeader.createEl("h2").createEl("button", { type: "button", cls: "finance-quiet finance-recent-toggle" });
+  const chevron = toggle.createSpan({ attr: { "aria-hidden": "true" } });
+  toggle.createSpan({ text: tf($ => $.dashboard.recentTransactions) });
   const history = recentHeader.createEl("button", {
     cls: "finance-control finance-home-history-link", type: "button",
   });
@@ -295,17 +356,29 @@ export function renderDashboardHome(
   setIcon(history.createSpan({ cls: "finance-action-icon", attr: { "aria-hidden": "true" } }), "arrow-right");
   history.onclick = () => onShowHistory();
   const recentBody = recent.createDiv();
+  const showRecent = (visible: boolean) => {
+    recentBody.hidden = !visible;
+    toggle.setAttribute("aria-expanded", String(visible));
+    setIcon(chevron, visible ? "chevron-down" : "chevron-right");
+  };
+  showRecent(plugin.app.loadLocalStorage(recentKey) !== true);
+  toggle.onclick = () => {
+    showRecent(Boolean(recentBody.hidden));
+    plugin.app.saveLocalStorage(recentKey, recentBody.hidden);
+    const { from, through } = range();
+    if (plugin.isCurrent(loaded)) paintRecent(from, through);
+  };
   let recentRange: string | undefined;
   const paintRecent = (from: string, through: string) => {
     const key = from + "/" + through;
-    if (recentRange === key) return;
+    if (recentBody.hidden || recentRange === key) return;
     recentRange = undefined;
     recentBody.empty();
     try {
-      const { entries: latest } = book.history({ from, through }, undefined, 5);
+      const { entries: latest } = book.history({ from, through }, undefined, 3);
       if (latest.length) {
         const list = recentBody.createEl("ul", { cls: "finance-home-expenses" });
-        for (const item of latest) renderRecentOperation(list, item, labels, today,
+        for (const item of latest) renderRecentOperation(list, item, accounts, labels, today,
           () => onShowHistory({ id: item.id, from, through }));
       } else recentBody.createEl("p", { cls: "finance-muted", text: tf($ => $.dashboard.noRecentTransactions) });
       recentRange = key;
@@ -334,24 +407,23 @@ export function renderDashboardHome(
     const currentYear = from.slice(0, 4) === today.slice(0, 4) && through.slice(0, 4) === today.slice(0, 4);
     editor.paint((currentYear ? dateLabel : shortRangeLabel).formatRange(start, end), dateRangeLabel.formatRange(start, end));
     for (const [name, button] of periodButtons)
-      button.setAttribute("aria-pressed", String(!selection.custom && name === period));
+      button.setAttribute("aria-pressed", String(!selection.custom && name === period && (period === "week" || selectedMonth() === currentMonth)));
     paintMonth();
+    income.collapse();
+    expenses.collapse();
     try {
       const cachedRates = plugin.rates.cachedRates();
       const capitalValue = book.capital(today, currency, cachedRates);
       const flow = book.periodCashFlow(from, through, currency, cachedRates);
       estimate(capital, capitalValue, currency, today, "capital");
-      estimate(expenses, flow.expenses, currency, today, "expenses");
-      estimate(income, flow.income, currency, today, "income");
-      const difference = formatCashFlowValue(netCashFlow(flow), currency, "in", usesRates(flow.expenses) || usesRates(flow.income));
-      renderAmount(net, difference.text, currency, difference.tone);
+      estimate(expenses.value, flow.expenses, currency, today, "expenses");
+      estimate(income.value, flow.income, currency, today, "income");
       rates.hidden = ![capitalValue, flow.expenses, flow.income].some(total => total.missing.length || total.conflicts.length);
     } catch (error) {
       capital.empty();
       capital.createEl("p", { text: tf($ => $.dashboard.valuationFailed, { detail: String(error) }), attr: { role: "alert" } });
-      expenses.setText("—");
-      income.setText("—");
-      net.setText("—");
+      expenses.value.setText("—");
+      income.value.setText("—");
       rates.hidden = false;
     }
     paintRecent(from, through);

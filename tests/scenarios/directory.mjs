@@ -28,6 +28,16 @@ export function testDirectory(engine) {
   const cash = catalogEntry(files, "Assets:Cash");
   assert.equal(cash.label, "Наличные ; старые");
   const rename = { kind: "rename", account: cash.account, expected: cash, name: 'Касса "дома"' };
+  const styled = directoryCandidate(files, { ...rename, appearance: { icon: "wallet", color: "violet" } });
+  const styledBook = { ...files, [styled.path]: styled.after };
+  const accountStyle = catalogEntry(styledBook, cash.account);
+  assert.equal(accountStyle.icon, "wallet");
+  assert.equal(accountStyle.color, "violet");
+  assert.ok(styled.after.includes('  note: "ручные метаданные"'));
+  assert.throws(() => directoryCandidate(files, { ...rename, appearance: { icon: 'a"\n  archived: TRUE' } }));
+  assert.throws(() => directoryCandidate(styledBook, { ...rename, expected: { ...accountStyle, icon: "key" } }));
+  assert.equal(directoryCandidate(styledBook, { ...rename, expected: accountStyle, appearance: {} }).after,
+    directoryCandidate(files, rename).after);
   const changed = directoryCandidate(files, rename);
   assert.equal(changed.path, paths[1]);
   assert.equal(changed.after, files[paths[1]].replace('"Наличные ; старые"', '"Касса \\"дома\\""'));
