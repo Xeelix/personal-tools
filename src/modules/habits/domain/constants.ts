@@ -21,11 +21,7 @@ export const DEFAULT_SETTINGS: Prefs = {
 };
 
 // Keep the Markdown and path language-neutral. The block renders its own localized heading.
-export const DASHBOARD_TEMPLATE = `---
-habit-dashboard: true
----
-
-\`\`\`habit
+export const DASHBOARD_TEMPLATE = `\`\`\`habit
 \`\`\`
 `;
 

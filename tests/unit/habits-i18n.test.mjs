@@ -122,7 +122,7 @@ test('calendar labels and built-in quantities follow the shared locale', async (
 });
 
 test('Markdown uses canonical English tokens without rewriting custom Unicode values', () => {
-  assert.equal(DASHBOARD_TEMPLATE, '---\nhabit-dashboard: true\n---\n\n```habit\n```\n');
+  assert.equal(DASHBOARD_TEMPLATE, '```habit\n```\n');
   assert.equal(DEFAULT_SETTINGS.folder, 'personal-tools/habits');
   assert.deepEqual([DEFAULT_SETTINGS.habitsDir, DEFAULT_SETTINGS.routineDir, DEFAULT_SETTINGS.archiveDir], ['list', 'routine', 'archive']);
   const name = '나의 기록';
