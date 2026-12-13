@@ -154,5 +154,6 @@ export function rewriteDay(text: string, ds: string, expected: DayValue, desired
 }
 
 export function safeFileName(name: string): string {
-  return name.trim().normalize('NFC').replace(/^\.+|[\\/:*?"<>|#^\[\]\u0000-\u001f]/g, '').replace(/[. ]+$/, '').trim();
+  const clean = name.trim().normalize('NFC').replace(/^\.+|[\\/:*?"<>|#^[\]]/g, '');
+  return Array.from(clean).filter(char => char.charCodeAt(0) >= 32).join('').replace(/[. ]+$/, '').trim();
 }

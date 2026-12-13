@@ -50,7 +50,8 @@
   text-decoration: underline;
 }
 
-.hg-mdone, .hg-msum {
+.hg-mdone,
+.hg-msum {
   color: var(--text-muted);
 }
 
@@ -106,7 +107,7 @@
   gap: 8px;
 }
 
-@media (max-width: 480px) {
+@media (width <= 480px) {
   .hg-mrow {
     grid-template-columns: 34px 70px 56px 90px 1fr;
     gap: 4px;

@@ -1,4 +1,5 @@
 import { tf } from "../locale";
+import { isList, isRecord } from "../../../core/values";
 import type { DraftEntry } from "../domain/ledger";
 
 export type Row = { entry: DraftEntry; touched: boolean };
@@ -27,17 +28,30 @@ const key = "personal-tools:operation-draft-v2";
 const rowFields = ["id", "kind", "date", "account", "source", "target", "amount", "currency",
   "received", "receivedCurrency", "narration"] as const;
 const isDigest = (value: unknown) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
-const isSavedLength = (value?: number) => value === undefined || Number.isSafeInteger(value) && value > 0;
-const isRows = (value: unknown): value is Row[] => Array.isArray(value) && value.every(row =>
-  typeof row?.touched === "boolean" && row.entry &&
-  rowFields.every(field => typeof row.entry[field] === "string") &&
-  /^[a-f0-9]{32}$/.test(row.entry.id) &&
-  (row.entry.reason === undefined || row.entry.reason === "opening") &&
-  ["Расход", "Доход", "Возврат", "Перевод", "Обмен", "Сверка"].includes(row.entry.kind)) &&
-  new Set(value.map(row => row.entry.id)).size === value.length;
-const isReceipt = (value: Receipt | undefined, rows: Row[]) => Array.isArray(value?.lines) &&
+const positiveInteger = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+function isRow(row: unknown): row is Row {
+  if (!isRecord(row) || typeof row.touched !== "boolean" || !isRecord(row.entry)) return false;
+  const { entry } = row;
+  return rowFields.every(field => typeof entry[field] === "string") &&
+    typeof entry.id === "string" && /^[a-f0-9]{32}$/.test(entry.id) &&
+    (entry.reason === undefined || entry.reason === "opening") && typeof entry.kind === "string" &&
+    ["Расход", "Доход", "Возврат", "Перевод", "Обмен", "Сверка"].includes(entry.kind);
+}
+const isReceipt = (value: unknown, rows: Row[]) => isRecord(value) && isList(value.lines) &&
   value.lines.length > 0 && value.lines.length === rows.filter(row => row.touched).length &&
-  value.lines.every(line => Number.isSafeInteger(line) && line > 0);
+  value.lines.every(positiveInteger);
+
+function isStored(value: unknown): value is Stored {
+  if (!isRecord(value) || !isList(value.rows) || !value.rows.every(isRow) ||
+      new Set(value.rows.map(row => row.entry.id)).size !== value.rows.length) return false;
+  if (value.kind === "draft") return true;
+  if (value.path !== undefined && (typeof value.path !== "string" || !value.path)) return false;
+  if (!isReceipt(value.receipt, value.rows) || !isDigest(value.after) ||
+      (value.afterLength !== undefined && !positiveInteger(value.afterLength))) return false;
+  const proposed = typeof value.proposed === "string" && value.proposed.length > 0;
+  if (value.kind === "saved") return value.proposed === undefined || proposed;
+  return value.kind === "pending" && proposed && isDigest(value.before) && value.before !== value.after;
+}
 
 async function digest(source: string) {
   const bytes = new TextEncoder().encode(source);
@@ -68,19 +82,9 @@ export class JournalSave {
   ) {}
 
   private stored(): Stored | null {
-    const value = this.storage.loadLocalStorage(key) as Stored | null;
+    const value = this.storage.loadLocalStorage(key);
     if (value == null) return null;
-    if (isRows(value.rows)) {
-      if (value.kind !== "draft" && value.path !== undefined && (typeof value.path !== "string" || !value.path))
-        throw Error(tf($ => $.entry.recovery.corruptDraft));
-      if (value.kind === "draft") return value;
-      if (value.kind === "saved" && isReceipt(value.receipt, value.rows) &&
-          isDigest(value.after) && isSavedLength(value.afterLength) &&
-          (value.proposed === undefined || typeof value.proposed === "string" && value.proposed.length > 0)) return value;
-      if (value.kind === "pending" && isReceipt(value.receipt, value.rows) &&
-          isDigest(value.before) && isDigest(value.after) && value.before !== value.after && isSavedLength(value.afterLength) &&
-          typeof value.proposed === "string" && value.proposed) return value;
-    }
+    if (isStored(value)) return value;
     throw Error(tf($ => $.entry.recovery.corruptDraft));
   }
 
@@ -144,6 +148,7 @@ export class JournalSave {
     if (!await matchesSaved(source, await digest(source), saved)) return;
     // Sync can replace the journal while its fingerprint is being computed.
     if (await this.read() === source && this.currentPath?.() === path && this.stillSaved(saved)) return source;
+    return undefined;
   }
 
   async sourceForReceipt(receipt: Receipt, line: number) {

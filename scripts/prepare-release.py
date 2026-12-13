@@ -72,14 +72,17 @@ def stage_assets(tag, manifest):
 def main():
     parser = argparse.ArgumentParser(description='Check release metadata and stage the verified package assets.')
     parser.add_argument('mode', choices=('check', 'stage'))
-    parser.add_argument('tag')
+    parser.add_argument('tag', nargs='?')
     args = parser.parse_args()
+    if args.mode == 'stage' and args.tag is None:
+        parser.error('stage requires an explicit release tag')
     try:
-        manifest = check_version(args.tag)
+        tag = args.tag if args.tag is not None else read_json('manifest.json')['version']
+        manifest = check_version(tag)
         if args.mode == 'stage':
-            stage_assets(args.tag, manifest)
+            stage_assets(tag, manifest)
         else:
-            print(f'Release metadata matches {args.tag}.')
+            print(f'Release metadata matches {tag}.')
     except (BadZipFile, OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError) as error:
         sys.exit(f'Release validation failed: {error}')
 

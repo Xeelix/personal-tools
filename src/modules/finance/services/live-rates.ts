@@ -1,4 +1,5 @@
 import type { App } from "obsidian";
+import { isRecord } from "../../../core/values";
 import { cacheAge, fxUnits, isRate, latestRates, utcDay, type Rates } from "../domain/rates";
 
 const ratesKey = "personal-tools-live-rates";
@@ -15,11 +16,19 @@ export class LiveRates {
   ) {}
 
   cachedRates(): Rates {
-    return this.app.loadLocalStorage(ratesKey)?.rates ?? {};
+    const cache: unknown = this.app.loadLocalStorage(ratesKey);
+    const rates: Rates = {};
+    if (isRecord(cache) && isRecord(cache.rates)) {
+      for (const unit of fxUnits) {
+        const quote = cache.rates[unit];
+        if (isRate(quote)) rates[unit] = { date: quote.date, value: quote.value };
+      }
+    }
+    return rates;
   }
 
   get autoRates() {
-    return this.app.loadLocalStorage(autoRatesKey) !== "off";
+    return this.app.loadLocalStorage(autoRatesKey) === "on";
   }
 
   setAutoRates(enabled: boolean) {
@@ -28,13 +37,14 @@ export class LiveRates {
   }
 
   async refreshRates() {
-    if (!this.autoRates) return false;
-    const cache = this.app.loadLocalStorage(ratesKey);
-    if (typeof cache?.checked === "number" && Date.now() - cache.checked < cacheAge) return false;
+    if (this.unloaded() || !this.autoRates) return false;
+    const cache: unknown = this.app.loadLocalStorage(ratesKey);
+    if (isRecord(cache) && typeof cache.checked === "number" && cache.checked <= Date.now() && Date.now() - cache.checked < cacheAge) return false;
     return (await this.requestCurrentRates()).changed;
   }
 
   async checkRates() {
+    if (this.unloaded()) return 0;
     return (await this.requestCurrentRates()).received;
   }
 

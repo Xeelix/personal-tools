@@ -1,14 +1,18 @@
 /* Partial progress fills the cell from the bottom */
 .hg-card.is-measure .hg-cell.is-partial {
-  background: linear-gradient(to top,
+  background: linear-gradient(
+    to top,
     color-mix(in srgb, var(--hg-on) 70%, transparent) var(--hg-ratio, 50%),
-    var(--hg-off) var(--hg-ratio, 50%));
+    var(--hg-off) var(--hg-ratio, 50%)
+  );
 }
 
 .hg-card.is-measure .hg-day.is-partial {
-  background: linear-gradient(to top,
+  background: linear-gradient(
+    to top,
     color-mix(in srgb, var(--hg-on) 45%, transparent) var(--hg-ratio, 50%),
-    var(--hg-off) var(--hg-ratio, 50%));
+    var(--hg-off) var(--hg-ratio, 50%)
+  );
 }
 
 /* Weekly progress bar */
@@ -62,7 +66,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 480px) {
+@media (width <= 480px) {
   .hg-months.has-weeks .hg-mrow {
     grid-template-columns: 32px 60px 52px 44px 80px 1fr;
   }

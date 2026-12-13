@@ -1,5 +1,5 @@
 import { tf } from "../../locale";
-import { EditableFileView, MarkdownView, Scope, TFolder, Vault, type Plugin, type TFile, type WorkspaceLeaf } from "obsidian";
+import { EditableFileView, MarkdownView, Scope, type Plugin, type TFile, type WorkspaceLeaf } from "obsidian";
 import type { Book } from "../../domain/book";
 import type { BookWrites } from "../../storage/book-writes";
 import type { EditorSession } from "./editor";
@@ -19,67 +19,8 @@ export interface EditorHost {
   open(path: string, line: number): Promise<void>;
 }
 
-export interface Draft {
-  base: string;
-  text: string;
-}
-
-export interface DraftSlot {
-  draft?: Draft;
-  store(draft?: Draft): boolean;
-  release(): void;
-}
-
 export function registerBeancountEditor(plugin: Plugin, host: EditorHost): LedgerEditor {
   const { app } = plugin;
-  type Record = Draft & { id: string };
-  const openDrafts = new Set<string>();
-  const memory = new Map<string, Record[]>();
-  const storageKey = (path: string) => "personal-tools:source-drafts:" + path;
-  const records = (path: string): Record[] => memory.get(path) ?? app.loadLocalStorage(storageKey(path)) ?? [];
-  function storeRecords(path: string, next: Record[]) {
-    try {
-      app.saveLocalStorage(storageKey(path), next.length ? next : null);
-      const stored = app.loadLocalStorage(storageKey(path)) ?? null;
-      if (JSON.stringify(stored) !== JSON.stringify(next.length ? next : null)) throw Error(tf($ => $.editor.draftStateLost));
-      memory.delete(path);
-      return true;
-    } catch {
-      memory.set(path, next);
-      return false;
-    }
-  }
-  function moveDrafts(from: string, to: string) {
-    const old = records(from);
-    if (!old.length) return;
-    const current = records(to);
-    const moved = old.flatMap(draft => {
-      const same = current.find(item => item.id === draft.id);
-      if (!same) return [draft];
-      if (same.base === draft.base && same.text === draft.text) return [];
-      return [{ ...draft, id: Array.from(crypto.getRandomValues(new Uint8Array(16))).join("-") }];
-    });
-    if (storeRecords(to, [...current, ...moved])) storeRecords(from, []);
-  }
-  function draftSlot(file: TFile, source: string): DraftSlot {
-    const available = records(file.path).find((draft) => !openDrafts.has(draft.id));
-    const id = available?.id ?? Array.from(crypto.getRandomValues(new Uint8Array(16))).join("-");
-    openDrafts.add(id);
-    const slot: DraftSlot = {
-      draft: available?.text === source ? undefined : available,
-      store(draft) {
-        const path = file.path;
-        const previous = records(path);
-        if (!draft && !previous.some((item) => item.id === id)) return true;
-        const next = previous.filter((item) => item.id !== id);
-        if (draft) next.unshift({ ...draft, id });
-        return storeRecords(path, next);
-      },
-      release() { openDrafts.delete(id); },
-    };
-    if (available && !slot.draft) slot.store();
-    return slot;
-  }
 
   class LedgerFileView extends EditableFileView {
     private session?: EditorSession;
@@ -88,7 +29,7 @@ export function registerBeancountEditor(plugin: Plugin, host: EditorHost): Ledge
       super(leaf);
       this.scope = new Scope(app.scope);
       this.scope.register(["Mod"], "F", () => {
-        if (this.session?.toggleSearch()) return false;
+        return this.session?.toggleSearch() ? false : undefined;
       });
       this.scope.register(["Mod"], "S", () => {
         void this.session?.save();
@@ -110,7 +51,7 @@ export function registerBeancountEditor(plugin: Plugin, host: EditorHost): Ledge
           app.vault.read(file),
         ]);
         if (revision !== this.revision) return;
-        this.session = new EditorSession(app, this.contentEl, file, source, draftSlot(file, source), host);
+        this.session = new EditorSession(app, this.contentEl, file, source, host);
       } catch (error) {
         if (revision === this.revision) this.contentEl.setText(String(error));
       }
@@ -146,12 +87,6 @@ export function registerBeancountEditor(plugin: Plugin, host: EditorHost): Ledge
     }
   }
 
-  plugin.registerEvent(app.vault.on("rename", (file, oldPath) => {
-    if (file instanceof TFolder) Vault.recurseChildren(file, child => {
-      if (child.path.endsWith(".beancount.md")) moveDrafts(oldPath + child.path.slice(file.path.length), child.path);
-    });
-    else if (oldPath.endsWith(".beancount.md") && file.path.endsWith(".beancount.md")) moveDrafts(oldPath, file.path);
-  }));
   plugin.registerView(viewType, (leaf: WorkspaceLeaf) => new LedgerFileView(leaf));
 
   plugin.addCommand({
@@ -180,12 +115,15 @@ export function registerBeancountEditor(plugin: Plugin, host: EditorHost): Ledge
 
   const { workspace } = app;
   const switching = new WeakSet<WorkspaceLeaf>();
-  let frame: number | undefined;
+  let frame: { win: Window; id: number } | undefined;
   let disposed = false;
   function routeActiveFile() {
-    if (disposed || frame !== undefined) return;
+    if (disposed) return;
+    const win = activeWindow;
+    if (frame?.win === win) return;
+    if (frame) frame.win.cancelAnimationFrame(frame.id);
     // Navigation can emit both events before the active view has settled.
-    frame = requestAnimationFrame(() => {
+    const id = win.requestAnimationFrame(() => {
       frame = undefined;
       const view = workspace.getActiveViewOfType(MarkdownView);
       if (!view?.file) return;
@@ -196,10 +134,11 @@ export function registerBeancountEditor(plugin: Plugin, host: EditorHost): Ledge
         .catch(error => console.error(tf($ => $.editor.openFailed, { lng: "en" }), error))
         .finally(() => switching.delete(leaf));
     });
+    frame = { win, id };
   }
   plugin.register(() => {
     disposed = true;
-    if (frame !== undefined) cancelAnimationFrame(frame);
+    if (frame) frame.win.cancelAnimationFrame(frame.id);
   });
   plugin.registerEvent(workspace.on("file-open", routeActiveFile));
   plugin.registerEvent(workspace.on("active-leaf-change", routeActiveFile));

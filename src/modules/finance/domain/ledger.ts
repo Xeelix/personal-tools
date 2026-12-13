@@ -1,15 +1,17 @@
 import { validColor, validIcon } from "./appearance";
 import { tf } from "../locale";
-import { initSync, parse, format, type DirectiveJson, type BeancountError, type CellValue, type FormatResult, type Ledger, type PositionValue } from "@rustledger/wasm";
+import { initSync, type BeancountError, type CellValue, type FormatResult, type Ledger, type PositionValue } from "@rustledger/wasm";
+import { hasControl } from "../../../core/values";
+import { assertValid, openBook, withSource } from "./ledger-source";
 
 import { type Rates } from "./rates";
 import { bookPaths, layout, canonicalOpening, directoryRoots, openingAccounts, shiftDay, reconciliationReasons, type Book, type DirectoryEdit } from "./book";
-import { accountOpenMetadata, assertValid, BookSnapshot, openBook, validDate } from "./book-snapshot";
+import { accountOpenMetadata, BookSnapshot, validDate } from "./book-snapshot";
 export { BookSnapshot } from "./book-snapshot";
 export type { AccountCatalog, AccountInfo, CapitalEstimate, HistoryCursor, HistoryEntry, HistoryFilter, HistoryPage } from "./book-snapshot";
 export { paths, reconciliationReasons, type ReconciliationReason } from "./book";
-export function initializeEngine(bytes: BufferSource) {
-  initSync({ module: bytes });
+export function initializeEngine(module: WebAssembly.Module) {
+  initSync({ module });
 }
 
 export function validateBook(files: Book) {
@@ -32,12 +34,12 @@ export function diagnostics(files: Book, path: string) {
 }
 
 export function standaloneDiagnostics(source: string): BeancountError[] {
-  return parse(source).errors;
+  return withSource(source, parsed => parsed.getParseErrors());
 }
 
 export function accountDescriptions(source: string) {
   const descriptions = new Map<string, string>();
-  const directives: DirectiveJson[] = parse(source).ledger?.directives ?? [];
+  const directives = withSource(source, parsed => parsed.getDirectives());
   for (const directive of directives) {
     if (directive.type === "open") {
       const units = directive.currencies.join(", ");
@@ -50,7 +52,7 @@ export function accountDescriptions(source: string) {
 }
 
 export function formatSource(source: string): FormatResult {
-  return format(source);
+  return withSource(source, parsed => parsed.format());
 }
 
 export function inspect(files: Book, asOf?: string) {
@@ -178,7 +180,7 @@ export function change(entry: Entry) {
 }
 function statementDescription(entry: Entry, fallback: string = entry.kind) {
   const narration = entry.narration.trim() || fallback;
-  if (/[\u0000-\u001f]/.test(narration))
+  if (hasControl(narration))
     throw new OperationError("narration", tf($ => $.validation.multilineDescription));
   return JSON.stringify(narration);
 }
@@ -287,8 +289,11 @@ function reconciliation(files: Book, entry: DraftEntry) {
       `SELECT date WHERE ${accountFilter} AND currency = "${currency}" AND date > ${date} AND (` +
       openingAccounts.map(account => `"${account}" IN other_accounts`).join(" OR ") + ") LIMIT 1",
     ).rows[0];
-    if (laterOpening) throw new OperationError("date",
-      tf($ => $.validation.laterOpening, { date: String(laterOpening[0]) }));
+    if (laterOpening) {
+      const [date] = laterOpening;
+      if (typeof date !== "string" || !validDate(date)) throw Error(tf($ => $.validation.invalidDate));
+      throw new OperationError("date", tf($ => $.validation.laterOpening, { date }));
+    }
     return { preview, ...openingCounterparty(ledger, files, date, currency) };
   } finally {
     ledger.free();
@@ -473,7 +478,7 @@ export function candidate(files: Book, entry: Entry) {
 
 function directoryName(raw: string) {
   const name = raw.trim();
-  if (!name || /[\u0000-\u001f\u007f]/.test(name)) throw Error(tf($ => $.validation.invalidName));
+  if (!name || hasControl(name) || name.includes("\u007f")) throw Error(tf($ => $.validation.invalidName));
   return JSON.stringify(name);
 }
 

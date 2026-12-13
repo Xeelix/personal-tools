@@ -125,6 +125,7 @@ export function exchangeMonthlyPrice(months: ReturnType<typeof monthlyMarkets>, 
     const quote = exchangeMarketPrice(market, from, to);
     if (quote) return "conflicts" in quote ? quote : { month, market };
   }
+  return undefined;
 }
 
 const wholeNumber = numberFormat();

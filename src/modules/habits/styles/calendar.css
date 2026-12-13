@@ -13,7 +13,9 @@
   background: var(--hg-off);
   cursor: pointer;
   user-select: none;
-  transition: transform 0.1s ease, background-color 0.15s ease;
+  transition:
+    transform 0.1s ease,
+    background-color 0.15s ease;
 }
 
 .hg-day:active {
@@ -80,7 +82,7 @@
   background: var(--background-primary);
   color: var(--text-normal);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
   cursor: default;
 }
 
@@ -143,7 +145,7 @@
 
 .hg-cal-cell.is-on .hg-cal-num {
   color: #fff;
-  background: rgba(255, 255, 255, 0.22);
+  background: rgb(255 255 255 / 22%);
 }
 
 .hg-cal-cell.is-partial::before {
@@ -180,7 +182,9 @@
 }
 
 .hg-cal-cell.is-today {
-  box-shadow: 0 0 0 2px var(--background-primary), 0 0 0 3.5px color-mix(in srgb, var(--hg-on) 70%, transparent);
+  box-shadow:
+    0 0 0 2px var(--background-primary),
+    0 0 0 3.5px color-mix(in srgb, var(--hg-on) 70%, transparent);
 }
 
 .hg-cal-cell.is-clickable {
@@ -264,7 +268,7 @@
   opacity: 0.45;
 }
 
-@media (max-width: 480px) {
+@media (width <= 480px) {
   .hg-barright .hg-yearsum {
     display: none;
   }
@@ -292,15 +296,63 @@
 }
 
 /* Weekly view in the card header */
-.hg-weektop { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 8px; }
-.hg-weektop .hg-yearnav { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.hg-weektitle { font-size: 0.95em; font-weight: 600; white-space: nowrap; }
-.hg-weektop .hg-yearsum { white-space: nowrap; color: var(--text-muted); font-size: 0.85em; }
-.hg-mgoal.is-inherited { color: var(--text-muted); }
+.hg-weektop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 14px 0 8px;
+}
+
+.hg-weektop .hg-yearnav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.hg-weektitle {
+  font-size: 0.95em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.hg-weektop .hg-yearsum {
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+
+.hg-mgoal.is-inherited {
+  color: var(--text-muted);
+}
 
 /* Calendar navigation */
-.hg-year, .hg-weektitle { font-size: 1em; font-weight: 650; }
-.hg-year-wide { min-width: 9.5em; text-align: center; white-space: nowrap; }
-.hg-thisyear.is-ghost { visibility: hidden; pointer-events: none; }
-.hg-fold-toggle { cursor: pointer; user-select: none; margin-right: 6px; color: var(--text-muted); }
-.hg-months.is-folded .hg-mrow, .hg-months.is-folded .hg-empty { display: none; }
+.hg-year,
+.hg-weektitle {
+  font-size: 1em;
+  font-weight: 650;
+}
+
+.hg-year-wide {
+  min-width: 9.5em;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.hg-thisyear.is-ghost {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.hg-fold-toggle {
+  cursor: pointer;
+  user-select: none;
+  margin-right: 6px;
+  color: var(--text-muted);
+}
+
+.hg-months.is-folded .hg-mrow,
+.hg-months.is-folded .hg-empty {
+  display: none;
+}

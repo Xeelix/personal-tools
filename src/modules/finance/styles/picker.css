@@ -1,4 +1,8 @@
-.finance-input-picker { grid-column: 1 / -1; min-width: 0; }
+.finance-input-picker {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
 .finance-account-picker {
   display: grid;
   gap: var(--size-4-2);
@@ -6,15 +10,34 @@
   background: var(--background-secondary);
   border-radius: var(--radius-m);
 }
-.finance-picker-bar, .finance-picker-pages {
+
+.finance-picker-bar,
+.finance-picker-pages {
   display: flex;
   align-items: center;
   gap: var(--size-4-2);
 }
-.finance-picker-bar input { flex: 1; min-width: 0; }
-.finance-picker-pages { justify-content: center; color: var(--text-muted); }
-.finance-picker-pages:empty { display: none; }
-.finance-picker-options { max-height: 15rem; overflow: auto; overscroll-behavior: contain; }
+
+.finance-picker-bar input {
+  flex: 1;
+  min-width: 0;
+}
+
+.finance-picker-pages {
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+.finance-picker-pages:empty {
+  display: none;
+}
+
+.finance-picker-options {
+  max-height: 15rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
 .finance-account-picker button.finance-picker-option {
   display: grid;
   width: 100%;
@@ -28,22 +51,39 @@
   overflow-wrap: anywhere;
   white-space: normal;
 }
-.finance-account-picker button.finance-picker-option:focus-visible { background: var(--background-modifier-hover); }
+
+.finance-account-picker button.finance-picker-option:focus-visible {
+  background: var(--background-modifier-hover);
+}
+
 @media (hover: hover) {
-  .finance-account-picker button.finance-picker-option:hover { background: var(--background-modifier-hover); }
+  .finance-account-picker button.finance-picker-option:hover {
+    background: var(--background-modifier-hover);
+  }
 }
+
 @media (pointer: coarse) {
-  .finance-account-picker button.finance-picker-option { min-height: 48px; }
+  .finance-account-picker button.finance-picker-option {
+    min-height: 48px;
+  }
 }
-.finance-picker-option small { color: var(--text-muted); }
+
+.finance-picker-option small {
+  color: var(--text-muted);
+}
+
 .finance-picker-group {
   padding: var(--size-4-1) var(--size-4-2);
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
   font-weight: var(--font-semibold);
 }
+
 .finance-picker-option + .finance-picker-group {
   margin-block-start: var(--size-4-1);
   border-block-start: var(--border-width) solid var(--background-modifier-border);
 }
-.finance-account-picker button[aria-pressed="true"] { box-shadow: inset 2px 0 var(--interactive-accent); }
+
+.finance-account-picker button[aria-pressed="true"] {
+  box-shadow: inset 2px 0 var(--interactive-accent);
+}

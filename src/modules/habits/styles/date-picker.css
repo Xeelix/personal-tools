@@ -1,11 +1,69 @@
-.modal.hg-date-modal { width: min(400px, var(--modal-max-width)); }
-.hg-date-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; margin-block-end: 8px; }
-.hg-date-header.hg-date-quick { grid-template-columns: 1fr 1fr; }
-.hg-date-header button, .hg-date-header select { min-height: 36px; }
-.hg-date-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.hg-date-dow { color: var(--text-muted); text-align: center; font-size: var(--font-ui-smaller); }
-.hg-date-grid button { position: relative; min-height: 36px; width: 100%; padding: 0; box-shadow: none; font-variant-numeric: tabular-nums; }
-.hg-date-grid button[aria-pressed="true"] { border: 2px solid var(--text-normal); font-weight: 700; }
-.hg-date-grid button[aria-current="date"]::after { content: ""; position: absolute; bottom: 3px; inset-inline-start: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--interactive-accent); }
-.hg-date-grid button:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
-@media (pointer: coarse) { .hg-date-grid button, .hg-date-header button, .hg-date-header select { min-height: var(--pt-touch-size); } }
+.modal.hg-date-modal {
+  width: min(400px, var(--modal-max-width));
+}
+
+.hg-date-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 6px;
+  margin-block-end: 8px;
+}
+
+.hg-date-header.hg-date-quick {
+  grid-template-columns: 1fr 1fr;
+}
+
+.hg-date-header button,
+.hg-date-header select {
+  min-height: 36px;
+}
+
+.hg-date-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.hg-date-dow {
+  color: var(--text-muted);
+  text-align: center;
+  font-size: var(--font-ui-smaller);
+}
+
+.hg-date-grid button {
+  position: relative;
+  min-height: 36px;
+  width: 100%;
+  padding: 0;
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.hg-date-grid button[aria-pressed="true"] {
+  border: 2px solid var(--text-normal);
+  font-weight: 700;
+}
+
+.hg-date-grid button[aria-current="date"]::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  inset-inline-start: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--interactive-accent);
+}
+
+.hg-date-grid button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+@media (pointer: coarse) {
+  .hg-date-grid button,
+  .hg-date-header button,
+  .hg-date-header select {
+    min-height: var(--pt-touch-size);
+  }
+}

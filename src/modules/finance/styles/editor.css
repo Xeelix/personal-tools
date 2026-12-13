@@ -192,10 +192,21 @@
   margin-bottom: var(--size-2-1);
 }
 
-.finance-token-keyword { color: var(--code-keyword, inherit); }
-.finance-token-comment { color: var(--code-comment, var(--text-muted)); }
-.finance-token-string { color: var(--code-string, inherit); }
-.finance-token-tag { color: var(--code-tag, var(--text-accent)); }
+.finance-token-keyword {
+  color: var(--code-keyword, inherit);
+}
+
+.finance-token-comment {
+  color: var(--code-comment, var(--text-muted));
+}
+
+.finance-token-string {
+  color: var(--code-string, inherit);
+}
+
+.finance-token-tag {
+  color: var(--code-tag, var(--text-accent));
+}
 
 .finance-token-amount {
   color: var(--code-value, inherit);
@@ -223,12 +234,17 @@
   font-weight: var(--font-medium, 500);
 }
 
-.finance-token-payee { font-weight: var(--font-bold, 700); }
-.finance-token-metadata { color: var(--code-property, var(--text-muted)); }
+.finance-token-payee {
+  font-weight: var(--font-bold, 700);
+}
+
+.finance-token-metadata {
+  color: var(--code-property, var(--text-muted));
+}
+
 .finance-token-link {
   color: var(--code-tag, var(--text-accent));
-  text-decoration: underline dotted;
-  text-underline-offset: 0.18em;
+  border-bottom: 1px dotted currentcolor;
 }
 
 .finance-token-review {
@@ -252,4 +268,6 @@
   overflow-wrap: anywhere;
 }
 
-.finance-source-hint:empty { display: none; }
+.finance-source-hint:empty {
+  display: none;
+}

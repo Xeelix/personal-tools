@@ -1,5 +1,5 @@
 import { tf } from "../locale";
-import { ItemView, MarkdownRenderChild, Notice, type WorkspaceLeaf } from "obsidian";
+import { ItemView, MarkdownRenderChild, Notice, View, type WorkspaceLeaf } from "obsidian";
 import type { BeancountError } from "@rustledger/wasm";
 import type { Finance, FinanceSurface, LoadedBook } from "../finance";
 import { bookPaths, directoryRoots } from "../domain/book";
@@ -57,7 +57,7 @@ class DashboardController implements FinanceSurface {
     this.resetShell();
     this.journal.release();
     this.directory.release();
-    this.setupDialog?.close();
+    this.setupDialog?.dispose();
   }
 
   // Choosing another control while the editor is parked cancels focus restoration.
@@ -264,7 +264,7 @@ class DashboardController implements FinanceSurface {
           if (restoreCurrencyOpen && updatedSearch && searchSelection) {
             const [value, start, end] = searchSelection;
             updatedSearch.value = value;
-            updatedSearch.dispatchEvent(new Event("input"));
+            updatedSearch.trigger("input");
             if (start !== null && end !== null) updatedSearch.setSelectionRange(start, end);
             if (restoreCurrencyFocus) updatedSearch.focus({ preventScroll: true });
           } else if (restoreCurrencyFocus) {
@@ -372,7 +372,7 @@ export class Dashboard extends ItemView implements FinanceSurface {
 
   constructor(leaf: WorkspaceLeaf, readonly plugin: Finance) {
     super(leaf);
-    this.controller = new DashboardController(this.contentEl, plugin, () => this.app.workspace.activeLeaf === this.leaf,
+    this.controller = new DashboardController(this.contentEl, plugin, () => this.app.workspace.getActiveViewOfType(Dashboard) === this,
       () => { this.contentEl.scrollTop = 0; });
   }
 
@@ -418,7 +418,7 @@ export class FinanceDashboardBlock extends MarkdownRenderChild {
     for (const type of ["pointerdown", "mousedown", "click", "keydown"] as const)
       this.registerDomEvent(root, type, stop);
     const controller = this.controller = new DashboardController(root, this.plugin,
-      () => !!this.plugin.app.workspace.activeLeaf?.view.containerEl.contains(root));
+      () => !!this.plugin.app.workspace.getActiveViewOfType(View)?.containerEl.contains(root));
     this.unsubscribe = this.plugin.subscribe(controller);
     void controller.open();
   }

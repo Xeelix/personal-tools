@@ -32,6 +32,7 @@
 .hg-titem {
   --hg-on: var(--interactive-accent);
   --hg-off: color-mix(in srgb, var(--text-normal) 8%, transparent);
+
   display: flex;
   align-items: stretch;
   gap: 4px;
@@ -48,10 +49,6 @@
   user-select: none;
   font-weight: 550;
   transition: transform 0.1s ease;
-}
-
-.hg-tbtn:active, .hg-tplus:active {
-  transform: scale(0.95);
 }
 
 .hg-tcheck {
@@ -87,25 +84,67 @@
   user-select: none;
 }
 
+.hg-tbtn:active,
+.hg-tplus:active {
+  transform: scale(0.95);
+}
+
 .hg-foot {
   display: flex;
   gap: 8px;
 }
 
 /* Day navigation */
-.hg-todaypage { min-width: 0; }
-.hg-todaynav { display: inline-flex; align-items: center; gap: 6px; }
-.hg-todayempty { font-size: 0.85em; color: var(--text-muted); }
+.hg-todaypage {
+  min-width: 0;
+}
+
+.hg-todaynav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hg-todayempty {
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
 
 /* Day and week modes */
-.hg-todayright { display: inline-flex; align-items: center; gap: 10px; }
+.hg-todayright {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
 /* Collapse the today strip */
-.hg-todayfold { padding: 0 8px; }
+.hg-todayfold {
+  padding: 0 8px;
+}
+
 .hg-todaybar.is-collapsed .hg-todaylist,
 .hg-todaybar.is-collapsed .hg-wkgrid,
-.hg-todaybar.is-collapsed .hg-todayempty { display: none; }
-.hg-todaybar.is-collapsed .hg-todayhead { margin-bottom: 0; }
-.hg-todaybar.is-collapsed { padding-top: 10px; padding-bottom: 10px; }
+.hg-todaybar.is-collapsed .hg-todayempty {
+  display: none;
+}
 
-.hg-tbtn.is-on { background: color-mix(in srgb, var(--hg-on) 15%, var(--background-primary)); color: var(--hg-on); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hg-on) 38%, transparent); }
-.hg-tbtn.is-on .hg-tcheck { background: var(--hg-on); color: #fff; box-shadow: none; }
+.hg-todaybar.is-collapsed .hg-todayhead {
+  margin-bottom: 0;
+}
+
+.hg-todaybar.is-collapsed {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.hg-tbtn.is-on {
+  background: color-mix(in srgb, var(--hg-on) 15%, var(--background-primary));
+  color: var(--hg-on);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hg-on) 38%, transparent);
+}
+
+.hg-tbtn.is-on .hg-tcheck {
+  background: var(--hg-on);
+  color: #fff;
+  box-shadow: none;
+}

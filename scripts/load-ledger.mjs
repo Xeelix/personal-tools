@@ -15,10 +15,10 @@ export async function loadLedger() {
     bundle: true,
     write: false,
     format: "cjs",
-    define: { "import.meta.url": '""' },
   });
   const module = { exports: {} };
   compileFunction(compiled.outputFiles[0].text, ["module"], { filename: "ledger.cjs" })(module);
-  module.exports.initializeEngine(await readFile(new URL("node_modules/@rustledger/wasm/rustledger_wasm_bg.wasm", root)));
+  const wasm = await readFile(new URL("node_modules/@rustledger/wasm/rustledger_wasm_bg.wasm", root));
+  module.exports.initializeEngine(await WebAssembly.compile(wasm));
   return module.exports;
 }

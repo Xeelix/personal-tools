@@ -1,13 +1,58 @@
 /* Navigation arrows override Obsidian button backgrounds */
-.hg-yearbtn:not(.hg-thisyear) { width: 26px; height: 26px; border-radius: 8px; color: var(--text-muted); }
-button.hg-yearbtn { background: transparent; box-shadow: none; padding: 0; }
-button.hg-yearbtn:hover { background: color-mix(in srgb, var(--text-normal) 8%, transparent); color: var(--text-normal); }
-.hg-yearbtn.is-disabled, .hg-yearbtn.is-ghost { opacity: 0.25; cursor: default; pointer-events: none; }
-.hg-yearbtn svg { width: 18px; height: 18px; stroke-width: 2; }
-.hg-thisyear { white-space: nowrap; }
+.hg-yearbtn:not(.hg-thisyear) {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: var(--text-muted);
+}
+
+button.hg-yearbtn {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+
+button.hg-yearbtn:hover {
+  background: color-mix(in srgb, var(--text-normal) 8%, transparent);
+  color: var(--text-normal);
+}
+
+.hg-yearbtn.is-disabled,
+.hg-yearbtn.is-ghost {
+  opacity: 0.25;
+  cursor: default;
+  pointer-events: none;
+}
+
+.hg-yearbtn svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2;
+}
+
+.hg-thisyear {
+  white-space: nowrap;
+}
 
 /* The date is a view cursor, separate from today's marker and completion fill. */
-.hg-wrap .is-date-focus { outline: 2px solid var(--text-normal); outline-offset: 1px; z-index: 1; }
-.hg-wrap .hg-pick-date { width: auto; padding-inline: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.hg-wrap .hg-date-now { width: auto; padding-inline: 8px; }
-.hg-wrap .hg-todayhead { flex-wrap: wrap; }
+.hg-wrap .is-date-focus {
+  outline: 2px solid var(--text-normal);
+  outline-offset: 1px;
+  z-index: 1;
+}
+
+.hg-wrap .hg-pick-date {
+  width: auto;
+  padding-inline: 8px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.hg-wrap .hg-date-now {
+  width: auto;
+  padding-inline: 8px;
+}
+
+.hg-wrap .hg-todayhead {
+  flex-wrap: wrap;
+}

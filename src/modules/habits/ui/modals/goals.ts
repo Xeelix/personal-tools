@@ -79,8 +79,7 @@ export class GoalsModal extends Modal {
     btns.createEl("button", { text: th($ => $.ui.cancel) }).addEventListener("click", () => this.close());
     const ok = btns.createEl("button", { cls: "mod-cta", text: th($ => $.ui.save) });
     ok.addEventListener("click", () => {
-      const active = contentEl.querySelector("input:focus");
-      if (active?.instanceOf(HTMLElement)) active.blur();
+      contentEl.querySelector<HTMLInputElement>("input:focus")?.blur();
       this.close();
       void this.onSave(this.work, this.fwork, this.dwork);
     });

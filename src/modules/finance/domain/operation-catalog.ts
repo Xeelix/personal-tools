@@ -68,5 +68,6 @@ export class OperationCatalog {
       if (entry[field] && !unrestricted && choices.length && !choices.includes(entry[field].trim().toUpperCase()))
         return { field, message: tf($ => $.entry.currencyUnavailable) };
     }
+    return undefined;
   }
 }

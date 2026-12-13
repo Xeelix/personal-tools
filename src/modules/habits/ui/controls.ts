@@ -61,10 +61,10 @@ export function enableHorizontalScroll(scroll: HTMLElement) {
   });
   const end = () => {
     if (!drag) return;
-    const moved = drag.moved;
+    const ended = drag;
     scroll.classList.remove("is-dragging");
-    window.setTimeout(() => { if (drag && drag.moved === moved) drag = null; }, 0);
-    if (!moved) drag = null;
+    if (!ended.moved) drag = null;
+    else scroll.win.setTimeout(() => { if (drag === ended) drag = null; }, 0);
   };
   scroll.addEventListener("pointerup", end);
   scroll.addEventListener("pointercancel", () => { drag = null; scroll.classList.remove("is-dragging"); });

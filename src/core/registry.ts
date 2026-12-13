@@ -1,4 +1,4 @@
-import type { Plugin } from "obsidian";
+import type { Plugin, Setting } from "obsidian";
 import { t } from "./i18n";
 
 export const modules = {
@@ -19,13 +19,19 @@ export const moduleIds = Object.keys(modules) as ModuleId[];
 
 export interface ModuleContext {
   plugin: Plugin;
-  dashboardPath(): string;
+  dashboardPath: () => string;
   prefs: unknown;
-  savePrefs(prefs: unknown): Promise<void>;
+  savePrefs: (prefs: unknown) => Promise<void>;
+}
+
+export interface SettingRow {
+  name: string;
+  desc?: string;
+  render: (setting: Setting) => void;
 }
 
 export interface Dashboard {
   openDashboard(): Promise<void>;
   settingsHint?: string;
-  renderSettings?(container: HTMLElement): void;
+  settings?: SettingRow[];
 }

@@ -13,7 +13,7 @@ export function investmentValuationForm(
   return {
     context: account.label,
     submit: tf($ => $.valuation.recordRevaluation),
-    render: fields => {
+    render: (fields, _, signal) => {
       const field = (text: string) => {
         const label = fields.createEl("label", { cls: "finance-form-field" });
         label.createSpan({ text });
@@ -49,12 +49,15 @@ export function investmentValuationForm(
       const message = fields.createEl("p", { cls: "finance-valuation-hint", attr: { role: "status" } });
       readInput = () => ({ account: account.account, date: date.value,
         currency: currencyText || currency?.value.trim().toUpperCase() || "", amount: amount.value.trim() });
-      let timer: ReturnType<typeof setTimeout> | undefined;
+      const win = fields.win;
+      let timer: number | undefined;
+      signal.addEventListener("abort", () => win.clearTimeout(timer), { once: true });
       let sequence = 0;
       update = () => {
         confirmed = undefined;
         const version = ++sequence;
-        clearTimeout(timer);
+        win.clearTimeout(timer);
+        if (signal.aborted) return;
         const input = readInput();
         if (!input.date || !input.currency) {
           book.setText("—");
@@ -64,7 +67,7 @@ export function investmentValuationForm(
         }
         result.setText("—");
         message.setText("");
-        timer = setTimeout(async () => {
+        timer = win.setTimeout(async () => {
           if (!fields.isConnected) return;
           try {
             const preview = await plugin.previewInvestmentValuation(input);

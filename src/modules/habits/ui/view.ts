@@ -1,4 +1,5 @@
 import { MarkdownRenderChild } from "obsidian";
+import { CalendarRefresh } from "./calendar-refresh";
 import type { Habits } from "../habits";
 import type { BlockOptions, CardOpts, CompactOpts, DateStr, Habit, RoutineInfo, RoutineOpts, TodayOpts } from "../domain/types";
 import { folderValue } from "../storage/habits-storage";
@@ -21,7 +22,7 @@ type ViewName = "main" | "detail" | "archive" | "archdetail" | "routine";
 export class HabitView extends MarkdownRenderChild {
   plugin: Habits;
   opts: BlockOptions;
-  timer: number | null = null;
+  private readonly calendar: CalendarRefresh;
   years: Record<string, number> = {};
   months: Record<string, Date | undefined> = {};
   weekAnchors: Record<string, Date | undefined> = {};
@@ -37,6 +38,7 @@ export class HabitView extends MarkdownRenderChild {
 
   constructor(plugin: Habits, el: HTMLElement, source: string) {
     super(el);
+    this.calendar = this.addChild(new CalendarRefresh(el, () => void this.render(), () => fmt(new Date()) !== this.seenDay));
     this.plugin = plugin;
     this.opts = parseBlock(source);
   }
@@ -48,7 +50,7 @@ export class HabitView extends MarkdownRenderChild {
   private seenDay = "";
   private chosenDay?: DateStr;
   private dateFocus?: string;
-  private midnight?: number;
+
   private gridPositions = new Map<string, number>();
 
   private selectDay(ds: DateStr, focus: string) {
@@ -62,23 +64,12 @@ export class HabitView extends MarkdownRenderChild {
     void this.render();
   }
 
-  private watchDay() {
-    if (this.midnight !== undefined) window.clearTimeout(this.midnight);
-    const now = new Date();
-    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-    this.midnight = window.setTimeout(() => { this.watchDay(); this.schedule(); }, next.getTime() - now.getTime() + 50);
-  }
-
   get folderPath() { return this.opts.folder ? folderValue(this.opts.folder) : this.plugin.prefs.folder; }
 
   onload() {
     this.live = true;
     this.register(this.plugin.subscribe(() => this.schedule()));
-    const win = this.containerEl.ownerDocument.defaultView;
-    if (win) this.registerDomEvent(win, "focus", () => {
-      if (fmt(new Date()) !== this.seenDay) this.schedule();
-    });
-    this.watchDay();
+
     void this.render();
   }
 
@@ -88,15 +79,12 @@ export class HabitView extends MarkdownRenderChild {
     this.releaseFolder?.();
     this.releaseFolder = undefined;
     this.watched = undefined;
-    if (this.timer !== null) window.clearTimeout(this.timer);
-    this.timer = null;
-    if (this.midnight !== undefined) window.clearTimeout(this.midnight);
+
   }
 
   schedule() {
     if (!this.live || !this.plugin.active) return;
-    if (this.timer != null) window.clearTimeout(this.timer);
-    this.timer = window.setTimeout(() => { this.timer = null; void this.render(); }, 250);
+    this.calendar.schedule();
   }
 
   fullCard(wrap: HTMLElement, h: Habit, colorOf: (h: Habit) => string, readonly: boolean, noMore: boolean) {
@@ -192,7 +180,7 @@ export class HabitView extends MarkdownRenderChild {
     const el = this.containerEl;
     this.gridPositions.clear();
     for (const grid of el.querySelectorAll<HTMLElement>(".hg-scroll[data-hg-grid]")) this.gridPositions.set(grid.dataset.hgGrid!, grid.scrollLeft);
-    const wrap = createDiv({ cls: "hg-wrap" + (this.opts.habits ? "" : " hg-v24") });
+    const wrap = el.doc.adoptNode(createDiv({ cls: "hg-wrap" + (this.opts.habits ? "" : " hg-v24") }));
     const version = ++this.revision;
     const current = () => this.live && this.plugin.active && version === this.revision;
     if (!current()) return;

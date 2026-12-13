@@ -13,16 +13,41 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           package-manager-cache: false
       - run: node scripts/check-publication.mjs
-      - run: python3 scripts/prepare-release.py check "$(node -p 'require("./manifest.json").version')"
       - run: npm ci
-      - run: npm test
-      - run: npm run package
-      - run: node --test tests/package.test.mjs
+      - run: npm run check
+
+  # Scanner 0.4.1 and local eslint-plugin-obsidianmd 0.6.0 use incompatible
+  # since-map.json formats under node_modules/.cache. Keep installs separate.
+  obsidian:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run build
+      # The artifact preflight looks in dist/, not dist/plugin/.
+      - name: Expose the exact build to artifact preflight
+        run: |
+          test ! -e main.js
+          cp dist/plugin/main.js dist/main.js
+          cmp dist/plugin/main.js dist/main.js
+      - uses: obsidianmd/obsidian-workflows@8167caed39664214d82c86fdfa32e06d8d55f61d # v1.2.3
+        with:
+          type: plugin
+          mode: pr
+          build: 'false'
+          scanner-lint: 'true'
+          strict: 'true'

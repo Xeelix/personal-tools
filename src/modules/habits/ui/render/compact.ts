@@ -1,5 +1,5 @@
 import type { CompactOpts, Habit } from "../../domain/types";
-import { markDateFocus, positionDateFocus } from "./dateFocus";
+import { layoutCalendar, markDateFocus } from "./dateFocus";
 import { WEEK_MS } from "../../domain/constants";
 import { dateParts, dateLabel, dayName, monthName, monthlyAmountGoal, th } from "../../locale";
 import { addDays, fmt, monthKey, toDate, weekStartOf } from "../../domain/dates";
@@ -66,15 +66,7 @@ export function compactGrid(card: HTMLElement, h: Habit, o: CompactOpts) {
   }
   enableHorizontalScroll(scroll);
   stopEditorGrab(scroll);
-  window.requestAnimationFrame(() => {
-    scroll.classList.toggle("is-overflow", scroll.scrollWidth > scroll.clientWidth + 1);
-    if (positionDateFocus(scroll, o.gridScroll) || o.gridScroll !== undefined) return;
-    if (o.mode === "half") scroll.scrollLeft = scroll.scrollWidth;
-    else {
-      const t = scroll.querySelector(".is-today");
-      scroll.scrollLeft = t?.instanceOf(HTMLElement) && t.parentElement ? t.parentElement.offsetLeft - scroll.clientWidth + 40 : 0;
-    }
-  });
+  layoutCalendar(scroll, o.mode === "half" ? "end" : "today", o.gridScroll);
   return scroll;
 }
 
@@ -142,9 +134,9 @@ export function compactChallengeBody(card: HTMLElement, h: Habit, o: CompactOpts
     const shown = finished ? days : dayNo;
     const NS = "http://www.w3.org/2000/svg";
     const ringBox = side.createDiv({ cls: "hg-ring" });
-    const svg = activeDocument.createElementNS(NS, "svg");
+    const svg = ringBox.doc.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", "0 0 84 84"); svg.setAttribute("width", "84"); svg.setAttribute("height", "84");
-    const mkc = (cls: string) => { const c = activeDocument.createElementNS(NS, "circle"); c.setAttribute("cx", "42"); c.setAttribute("cy", "42"); c.setAttribute("r", "35"); c.setAttribute("class", cls); svg.appendChild(c); return c; };
+    const mkc = (cls: string) => { const c = ringBox.doc.createElementNS(NS, "circle"); c.setAttribute("cx", "42"); c.setAttribute("cy", "42"); c.setAttribute("r", "35"); c.setAttribute("class", cls); svg.appendChild(c); return c; };
     mkc("hg-ring-bg");
     const arc = mkc("hg-ring-fg");
     const circ = 2 * Math.PI * 35;
@@ -163,12 +155,7 @@ export function compactChallengeBody(card: HTMLElement, h: Habit, o: CompactOpts
     info.createDiv({ cls: "hg-cinfo-b", text: finished ? th($ => $.challenge.ends, { date: md(endD) }) : th($ => $.challenge.endsWithRemaining, { date: md(endD), count: Math.round((endD.getTime() - toDate(todayStr).getTime()) / 86400000) }) });
 
   }
-  window.requestAnimationFrame(() => {
-    scroll.classList.toggle("is-overflow", scroll.scrollWidth > scroll.clientWidth + 1);
-    if (positionDateFocus(scroll, o.gridScroll) || o.gridScroll !== undefined) return;
-    const t = scroll.querySelector(".is-today");
-    scroll.scrollLeft = t?.instanceOf(HTMLElement) && t.parentElement ? Math.max(0, t.parentElement.offsetLeft - scroll.clientWidth + 40) : 0;
-  });
+  layoutCalendar(scroll, "today", o.gridScroll);
   return { done, pct, finished, notStarted, left: Math.round((endD.getTime() - toDate(todayStr).getTime()) / 86400000), days };
 }
 

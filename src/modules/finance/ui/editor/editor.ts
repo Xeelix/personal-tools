@@ -1,5 +1,5 @@
 import { tf } from "../../locale";
-import { setIcon, type App, type TFile } from "obsidian";
+import { Notice, setIcon, type App, type TFile } from "obsidian";
 import { Compartment, EditorState, Text, Transaction } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands";
 import { closeSearchPanel, openSearchPanel, search, searchKeymap } from "@codemirror/search";
@@ -13,7 +13,7 @@ import {
 import type { BeancountError } from "@rustledger/wasm";
 import { bookPaths } from "../../domain/book";
 import { BookWriteConflict } from "../../storage/book-writes";
-import type { DraftSlot, EditorHost } from "./editor-entry";
+import type { EditorHost } from "./editor-entry";
 import { createLedgerSearchPanel } from "./editor-search";
 import { syntax, errorLines, setErrorLines } from "./editor-syntax";
 
@@ -27,34 +27,36 @@ export class EditorSession {
   private readonly editor: EditorView;
   private readonly status: HTMLElement;
   private readonly issues: HTMLElement;
-  private readonly recover: HTMLButtonElement;
+  private readonly copyAndReload: HTMLButtonElement;
   private readonly hint: HTMLElement;
   private readonly label: HTMLSpanElement;
   private readonly lineEnding = new Compartment();
+
   private accountSource?: string;
   private accountInfo?: Map<string, string>;
   private hintEngine?: typeof import("../../domain/ledger");
-  private base: string;
+  // Undefined means a write was attempted but its final contents weren't verified.
+  private base: string | undefined;
   private savedDocument?: Text;
   private revision = 0;
-  private timer?: ReturnType<typeof setTimeout>;
-  private draftTimer?: ReturnType<typeof setTimeout>;
+  private timer?: number;
+
+  private win: Window;
+  private readonly stopMigration: () => void;
+  private closing = false;
   private closed = false;
   private writing?: { revision: number; task: Promise<void> };
-  private draftOnDisk = true;
   private conflict = false;
-  private unconfirmedSave?: string;
 
   constructor(
     private readonly app: App,
     parent: HTMLElement,
     private readonly file: TFile,
     source: string,
-    private readonly slot: DraftSlot,
     private readonly host: EditorHost,
   ) {
-    const draft = slot.draft;
-    this.base = draft?.base ?? source;
+    this.base = source;
+    this.win = parent.win;
     const root = parent.createDiv({ cls: "finance-ledger-editor" });
     const toolbar = root.createDiv({ cls: "finance-ledger-toolbar" });
     this.status = toolbar.createDiv({ cls: "finance-editor-status", attr: { role: "status" } });
@@ -65,8 +67,8 @@ export class EditorSession {
     });
     setIcon(format, "align-left");
     format.onclick = () => void this.format();
-    this.recover = controls.createEl("button", { text: tf($ => $.editor.copyDraftAndReload), attr: { hidden: "" } });
-    this.recover.onclick = () => void this.reload();
+    this.copyAndReload = controls.createEl("button", { text: tf($ => $.editor.copyTextAndReload), attr: { type: "button", hidden: "" } });
+    this.copyAndReload.onclick = () => void this.reload();
     this.issues = root.createDiv({ cls: "finance-ledger-issues" });
     const code = root.createDiv({ cls: "finance-ledger-code" });
     // Obsidian also uses aria-label as hover text.
@@ -78,10 +80,11 @@ export class EditorSession {
     this.editor = new EditorView({
       parent: code,
       state: EditorState.create({
-        doc: draft?.text ?? source,
+        doc: source,
         extensions: [
           // Preserve the file's line endings on save.
           this.lineEnding.of(EditorState.lineSeparator.of(source.includes("\r\n") ? "\r\n" : "\n")),
+
           lineNumbers(), history(), drawSelection(), syntax, errorLines,
           search({ createPanel: createLedgerSearchPanel }),
           // CodeMirror performs its own substitution for the $ marker in these phrases.
@@ -99,6 +102,7 @@ export class EditorSession {
           keymap.of([
             { key: "Mod-f", run: () => this.toggleSearch(), scope: "editor search-panel" },
             { key: "Enter", run: (view) => {
+              if (view.state.readOnly) return false;
               view.dispatch(view.state.replaceSelection(view.state.lineBreak + /^\s*/.exec(view.state.doc.lineAt(view.state.selection.main.head).text)![0]));
               return true;
             } },
@@ -118,10 +122,14 @@ export class EditorSession {
         ],
       }),
     });
-    if (!draft || draft.text === this.base) this.savedDocument = this.editor.state.doc;
-    if (draft && draft.base !== source) this.showConflict();
-    else this.edited();
-    this.editor.dom.ownerDocument.addEventListener("visibilitychange", this.onVisibility);
+    this.savedDocument = this.editor.state.doc;
+    this.edited();
+    this.stopMigration = root.onWindowMigrated(win => {
+      this.win.clearTimeout(this.timer);
+      this.win = win;
+      this.editor.setRoot(win.document);
+      this.scheduleSave();
+    });
   }
 
   toggleSearch() {
@@ -152,30 +160,22 @@ export class EditorSession {
 
   private text() { return this.editor.state.sliceDoc(); }
 
+  private hasUnsavedChanges() {
+    return this.editor.state.doc !== this.savedDocument && this.text() !== this.base;
+  }
+
   private edited(changed = false) {
-    if (changed) {
-      this.issues.empty();
-      clearTimeout(this.draftTimer);
-      this.draftTimer = setTimeout(() => this.backup(), 200);
-    }
-    if (!this.conflict)
-      this.status.setText(this.editor.state.doc === this.savedDocument ? tf($ => $.editor.saved) : tf($ => $.editor.autosaving));
+    if (changed) this.issues.empty();
     ++this.revision;
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.save(), 650);
+    if (!this.conflict)
+      this.status.setText(this.editor.state.doc === this.savedDocument && !this.writing ? tf($ => $.editor.saved) : tf($ => $.editor.autosaving));
+    this.scheduleSave();
   }
 
-  private backup() {
-    clearTimeout(this.draftTimer);
-    const current = this.text();
-    const text = current === this.base ? this.unconfirmedSave ?? current : current;
-    this.draftOnDisk = this.slot.store(text === this.base ? undefined : { base: this.base, text });
-    if (!this.draftOnDisk) this.status.setText(tf($ => $.editor.draftSaveFailed));
+  private scheduleSave() {
+    this.win.clearTimeout(this.timer);
+    this.timer = this.closing ? undefined : this.win.setTimeout(() => void this.save(), 650);
   }
-
-  private onVisibility = () => {
-    if (this.editor.dom.ownerDocument.hidden) this.backup();
-  };
 
   private show(problems: BeancountError[]) {
     this.issues.empty();
@@ -203,10 +203,11 @@ export class EditorSession {
   }
 
   async format() {
+    if (this.closing || this.editor.state.readOnly) return;
     const before = this.text();
     try {
       const { formatSource } = await this.host.engine();
-      if (this.closed || before !== this.text()) return;
+      if (this.closing || this.editor.state.readOnly || before !== this.text()) return;
       const { formatted, errors } = formatSource(before);
       if (errors.length) this.show(errors);
       else if (formatted !== null) {
@@ -227,13 +228,14 @@ export class EditorSession {
       }
       this.editor.focus();
     } catch (error) {
-      this.status.setText(String(error));
+      if (!this.closing) this.status.setText(String(error));
     }
   }
 
   async save() {
     if (this.closed) return;
-    clearTimeout(this.timer);
+    this.win.clearTimeout(this.timer);
+    this.timer = undefined;
     const revision = this.revision;
     if (this.writing) {
       const active = this.writing;
@@ -255,6 +257,7 @@ export class EditorSession {
     if (this.closed || revision !== this.revision) return;
     const document = this.editor.state.doc;
     const text = this.text();
+    const changed = this.hasUnsavedChanges();
     const path = this.file.path;
     const obsolete = () => this.closed || revision !== this.revision || path !== this.file.path;
     try {
@@ -274,13 +277,10 @@ export class EditorSession {
       this.show(problems);
       if (this.conflict) return;
       if (problems.length) {
-        if (text !== this.base) {
-          this.backup();
-          if (this.draftOnDisk) this.status.setText(tf($ => $.editor.draftSavedLocally));
-        } else this.status.setText(tf($ => $.editor.validationFailed));
+        this.status.setText(changed ? tf($ => $.editor.notSaved) : tf($ => $.editor.validationFailed));
         return;
       }
-      if (text !== this.base) {
+      if (changed) {
         const update = (current: string) => {
           if (obsolete()) throw Error(tf($ => $.editor.contentOrPathChanged));
           if (current === text) return current;
@@ -302,71 +302,66 @@ export class EditorSession {
         this.recordSave(text, document);
       }
       this.savedDocument = document;
-      if (revision === this.revision) this.status.setText(tf($ => $.editor.saved));
+      if (revision === this.revision)
+        this.status.setText(tf($ => $.editor.saved));
     } catch (error) {
       if (error instanceof BookWriteConflict && error.committed) {
         if (error.target === "confirmed") {
           this.recordSave(text, document);
           if (!obsolete()) this.status.setText(error.message);
         } else {
-          this.unconfirmedSave = text;
-          this.backup();
-          this.showConflict(error.message);
+          this.base = this.savedDocument = undefined;
+          this.showConflict(error.target === "changed" ? tf($ => $.editor.externalChangeTitle) : tf($ => $.editor.saveUnconfirmed));
         }
         return;
       }
       if (obsolete()) return;
-      if (text !== this.base) this.backup();
-      if (this.conflict) this.showConflict();
-      else if (error instanceof BookWriteConflict) this.status.setText(error.message);
-      else this.status.setText(tf($ => $.editor.saveFailed, { detail: (error instanceof Error ? error.message : String(error)) }));
+      if (!this.conflict) this.status.setText(error instanceof BookWriteConflict ? error.message :
+        tf($ => $.editor.saveFailed, { detail: (error instanceof Error ? error.message : String(error)) }));
     }
   }
 
   private recordSave(text: string, document: Text) {
     this.base = text;
-    this.unconfirmedSave = undefined;
     this.savedDocument = document;
-    this.backup();
   }
 
   private showConflict(message: string = tf($ => $.editor.externalChangeTitle)) {
     this.conflict = true;
-    this.recover.hidden = false;
+    this.copyAndReload.hidden = false;
     this.status.setText(message);
   }
 
   renamed() {
     this.label.setText(this.file.name);
-    this.backup();
     this.edited();
   }
 
   private async reload() {
-    const draft = this.text();
+    if (this.closing) return;
+    const text = this.text();
     try {
       const source = await this.app.vault.read(this.file);
-      await this.issues.win.navigator.clipboard.writeText(draft);
-      if (this.closed || draft !== this.text()) return;
+      if (this.closing || text !== this.text()) return;
+      await this.issues.win.navigator.clipboard.writeText(text);
+      if (this.closing || text !== this.text()) return;
       this.loadSource(source);
-      this.status.setText(tf($ => $.editor.reloadedDraftCopied));
+      this.status.setText(tf($ => $.editor.reloadedTextCopied));
     } catch (error) {
-      if (!this.closed) this.status.setText(String(error));
+      if (!this.closing) this.status.setText(String(error));
     }
   }
 
   private loadSource(source: string) {
     this.base = source;
-    this.unconfirmedSave = undefined;
     this.conflict = false;
-    this.recover.hidden = true;
+    this.copyAndReload.hidden = true;
     this.editor.dispatch({
       changes: { from: 0, to: this.editor.state.doc.length, insert: Text.of(source.split(/\r?\n/)) },
       effects: this.lineEnding.reconfigure(EditorState.lineSeparator.of(source.includes("\r\n") ? "\r\n" : "\n")),
       annotations: Transaction.addToHistory.of(false),
     });
     this.savedDocument = this.editor.state.doc;
-    this.backup();
   }
 
   async revealSourceLine(line: number, expectedSource: string | undefined) {
@@ -376,14 +371,14 @@ export class EditorSession {
     }
     const path = this.file.path;
     const source = await this.app.vault.adapter.read(path);
-    if (this.closed || path !== this.file.path) return;
+    if (this.closing || path !== this.file.path) return;
     if (expectedSource !== undefined && source !== expectedSource)
       throw Error(tf($ => $.editor.staleSource));
     const displayed = this.text();
     if (displayed !== source) {
-      if (displayed !== this.base || this.writing) {
+      if (this.hasUnsavedChanges() || this.writing) {
         if (source !== this.base) this.showConflict();
-        throw Error(tf($ => $.editor.draftBlocksJump));
+        throw Error(tf($ => $.editor.unsavedChangesBlockJump));
       }
       this.loadSource(source);
     }
@@ -400,14 +395,22 @@ export class EditorSession {
   }
 
   async finish() {
-    if (this.closed) return;
-    this.backup();
-    if (this.text() !== this.base && !this.conflict) await this.save();
-    this.closed = true;
-    clearTimeout(this.timer);
-    clearTimeout(this.draftTimer);
-    this.editor.dom.ownerDocument.removeEventListener("visibilitychange", this.onVisibility);
-    this.slot.release();
-    this.editor.destroy();
+    if (this.closing) return;
+    this.closing = true;
+    this.stopMigration();
+    this.win.clearTimeout(this.timer);
+    try {
+      // A write already in progress can change the baseline even if the buffer was undone.
+      let revision: number;
+      do {
+        revision = this.revision;
+        if (this.writing || (!this.conflict && this.hasUnsavedChanges())) await this.save();
+      } while (revision !== this.revision);
+    } finally {
+      if (this.hasUnsavedChanges())
+        new Notice(this.base === undefined ? tf($ => $.editor.saveUnconfirmed) : tf($ => $.editor.notSaved));
+      this.closed = true;
+      this.editor.destroy();
+    }
   }
 }

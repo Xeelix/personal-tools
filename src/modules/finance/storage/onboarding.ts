@@ -21,7 +21,7 @@ export function canCreateBook(host: Pick<SetupHost, "kind">) {
 }
 
 export async function createBook(host: SetupHost, validate: (files: Book) => void) {
-  const initial = resolveBookPaths(host.kind);
+  const initial = resolveBookPaths(path => host.kind(path));
   if (initial.kind === "book") return;
   if (initial.kind === "conflict") throw Error(initial.reason);
   const staged = new Set<string>();

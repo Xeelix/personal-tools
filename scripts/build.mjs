@@ -1,6 +1,5 @@
-import { context, build } from "esbuild";
 import { gzipSync } from "node:zlib";
-import { copyFile, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,29 +7,21 @@ const [mode, vault] = process.argv.slice(2);
 const vaultPath = vault && resolve(vault);
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 const out = "dist/plugin";
+const id = "personal-tools";
 const bratFiles = ["main.js", "manifest.json", "styles.css"];
-
-async function copyPlugin(destination, files) {
-  await Promise.all(files.map(file => stat(resolve(out, file))));
-  await mkdir(destination, { recursive: true });
-  await Promise.all(files.map(file => copyFile(resolve(out, file), resolve(destination, file))));
-}
 
 if (mode === "--install") {
   if (!vaultPath) throw new Error("Provide the path to a test Obsidian vault.");
-  const config = resolve(vaultPath, ".obsidian");
-  const directory = await stat(config).catch(error => {
-    if (error.code !== "ENOENT") throw error;
-  });
-  if (!directory?.isDirectory())
-    throw new Error("Open the test vault in Obsidian first: " + vaultPath);
-  const { id } = JSON.parse(await readFile(resolve(out, "manifest.json"), "utf8"));
-  const destination = resolve(config, "plugins", id);
-  await copyPlugin(destination, bratFiles);
-  console.log(destination);
+  // Node does not expose openat/renameat. Pin each directory during installation.
+  execFileSync("python3", ["-I", "scripts/install-plugin.py", vaultPath], { stdio: "inherit" });
   process.exit(0);
 }
 
+const { build, context } = await import("esbuild");
+const manifest = await readFile("manifest.json");
+const { id: manifestId, version } = JSON.parse(manifest);
+if (manifestId !== id || typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version))
+  throw new Error("Invalid Personal Tools manifest.");
 const wasm = await readFile("node_modules/@rustledger/wasm/rustledger_wasm_bg.wasm");
 const options = {
   entryPoints: { main: "src/main.ts", styles: "src/styles/index.css" },
@@ -39,9 +30,8 @@ const options = {
   platform: "browser",
   format: "cjs",
   target: "es2020",
-  external: ["obsidian", "@codemirror/state", "@codemirror/view"],
+  external: ["obsidian", "@codemirror/state", "@codemirror/view", "@codemirror/commands", "@codemirror/search"],
   define: {
-    "import.meta.url": '""',
     RUSTLEDGER_GZIP: JSON.stringify(gzipSync(wasm, { level: 9 }).toString("base64")),
     RUSTLEDGER_SIZE: String(wasm.length),
   },
@@ -58,6 +48,9 @@ const options = {
         for (const output of Object.values(metafile.outputs)) {
           for (const [file, input] of Object.entries(output.inputs)) {
             const packageDir = /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(file)?.[1];
+            if (input.bytesInOutput && /node_modules\/@(?:codemirror|lezer)\//.test(file)) {
+              throw new Error(`Editor dependency must be provided by Obsidian: ${file}`);
+            }
             if (input.bytesInOutput && packageDir) packageDirs.add(packageDir);
           }
         }
@@ -84,7 +77,7 @@ const options = {
 await mkdir(out, { recursive: true });
 await Promise.all([
   rm(resolve(out, "rustledger.wasm"), { force: true }),
-  copyFile("manifest.json", resolve(out, "manifest.json")),
+  writeFile(resolve(out, "manifest.json"), manifest),
 ]);
 
 if (mode === "--watch") {
@@ -94,16 +87,15 @@ if (mode === "--watch") {
 } else {
   await build(options);
   if (mode === "--package") {
-    const { id, version } = JSON.parse(await readFile(resolve(out, "manifest.json"), "utf8"));
-    const { name } = JSON.parse(await readFile("package.json", "utf8"));
     const staging = await mkdtemp("dist/package-");
     try {
-      const archive = resolve(staging, name + ".zip");
-      await copyPlugin(resolve(staging, id), bratFiles);
+      const archive = resolve(staging, id + ".zip");
+      await mkdir(resolve(staging, id));
+      await Promise.all(bratFiles.map(file => copyFile(resolve(out, file), resolve(staging, id, file))));
       execFileSync("zip", ["-q", "-X", archive, ...bratFiles.map(file => id + "/" + file)], {
         cwd: staging,
       });
-      const target = "dist/" + name + "-" + version + ".zip";
+      const target = "dist/" + id + "-" + version + ".zip";
       await rename(archive, target);
       console.log(target);
     } finally {

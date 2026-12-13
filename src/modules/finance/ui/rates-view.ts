@@ -63,7 +63,7 @@ export class RatesView {
         this.checking = false;
         // A background book refresh might have already replaced this panel.
         if (root.dataset.tab === "rates" && root.isConnected)
-          root.dispatchEvent(new Event("finance-rates-repaint"));
+          root.trigger("finance-rates-repaint");
       }
     };
 
@@ -79,7 +79,13 @@ export class RatesView {
     const auto = label.createEl("input", { type: "checkbox", attr: { "data-rates-focus": "auto" } });
     auto.checked = plugin.rates.autoRates;
     label.createSpan({ text: tf($ => $.rates.autoUpdate) });
-    auto.onchange = () => plugin.rates.setAutoRates(auto.checked);
+    auto.onchange = () => {
+      try { plugin.rates.setAutoRates(auto.checked); }
+      catch (error) {
+        auto.checked = !auto.checked;
+        status.setText(tf($ => $.rates.cacheCheckFailed, { detail: String(error) }));
+      }
+    };
     menu.createEl("p", { cls: "finance-muted", text: tf($ => $.rates.providerHint) });
     menu.createEl("button", { type: "button", cls: "finance-control", text: tf($ => $.rates.openRatesFile),
       attr: { "data-rates-focus": "file" } }).onclick = () => void plugin.openSource(bookPaths(files).prices);

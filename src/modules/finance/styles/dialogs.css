@@ -1,9 +1,15 @@
 /* Obsidian also uses aria-label as hover text. Leave icon actions opted in. */
-:where(.finance-silent-label [aria-label]) { --no-tooltip: false; }
-.finance-silent-label { --no-tooltip: true; }
+:where(.finance-silent-label [aria-label]) {
+  --no-tooltip: false;
+}
+
+.finance-silent-label {
+  --no-tooltip: true;
+}
 
 .modal.finance-form-modal {
   --finance-directory-control: 2rem;
+
   width: min(29rem, 100%);
   padding: clamp(16px, 4vw, 24px);
 }
@@ -32,7 +38,9 @@
   gap: var(--size-4-3);
 }
 
-.finance-form-fields p { margin: 0; }
+.finance-form-fields p {
+  margin: 0;
+}
 
 .finance-form-field,
 .finance-form-identity {
@@ -42,7 +50,10 @@
   font-size: var(--font-ui-small);
 }
 
-.finance-form-field :is(input, select) { width: 100%; min-width: 0; }
+.finance-form-field :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
 
 .finance-account-type:not([hidden]) {
   display: grid;
@@ -54,7 +65,9 @@
   overflow-wrap: anywhere;
 }
 
-.finance-valuation-hint:empty { display: none; }
+.finance-valuation-hint:empty {
+  display: none;
+}
 
 .finance-valuation-preview {
   display: grid;
@@ -72,9 +85,17 @@
   font-variant-numeric: tabular-nums;
 }
 
-.finance-form-identity small { color: var(--text-muted); }
-.finance-form-identity code { overflow-wrap: anywhere; }
-.finance-form-modal .finance-directory-archive { justify-self: start; }
+.finance-form-identity small {
+  color: var(--text-muted);
+}
+
+.finance-form-identity code {
+  overflow-wrap: anywhere;
+}
+
+.finance-form-modal .finance-directory-archive {
+  justify-self: start;
+}
 
 .finance-form-actions {
   display: flex;
@@ -98,5 +119,7 @@
 }
 
 @media (pointer: coarse) {
-  .finance-form-modal :is(button, input:not([type="radio"]), select, summary) { min-height: 48px; }
+  .finance-form-modal :is(button, input:not([type="radio"]), select, summary) {
+    min-height: 48px;
+  }
 }

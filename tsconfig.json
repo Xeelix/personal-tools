@@ -1,7 +1,10 @@
 {
   "compilerOptions": {
     "strict": true,
-    "skipLibCheck": true,
+    "isolatedModules": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "types": [],
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",

@@ -1,13 +1,31 @@
 /* Year grid states */
-.hg-cell.is-planned { background: var(--hg-off); visibility: visible; }
+.hg-cell.is-planned {
+  background: var(--hg-off);
+  visibility: visible;
+}
 
 /* Year grid intensity for measured habits */
-.hg-cell.is-level { background: color-mix(in srgb, var(--hg-on) var(--hg-level, 100%), var(--hg-off)); }
+.hg-cell.is-level {
+  background: color-mix(in srgb, var(--hg-on) var(--hg-level, 100%), var(--hg-off));
+}
 
 /* Shared month and year colors */
-.hg-cal-cell.is-on, .hg-cell.is-on { background: color-mix(in srgb, var(--hg-on) 92%, #000); }
-.hg-cal-cell.is-rest, .hg-cell.is-rest { background: color-mix(in srgb, var(--hg-on) 30%, transparent); }
+.hg-cal-cell.is-on,
+.hg-cell.is-on {
+  background: color-mix(in srgb, var(--hg-on) 92%, #000);
+}
+
+.hg-cal-cell.is-rest,
+.hg-cell.is-rest {
+  background: color-mix(in srgb, var(--hg-on) 30%, transparent);
+}
 
 /* Scheduled cells for the current week */
-.hg-cell.is-sched { outline: 1.5px solid var(--hg-on); outline-offset: 1px; }
-.hg-cell.is-sched.is-outside { outline: none; }
+.hg-cell.is-sched {
+  outline: 1.5px solid var(--hg-on);
+  outline-offset: 1px;
+}
+
+.hg-cell.is-sched.is-outside {
+  outline: none;
+}

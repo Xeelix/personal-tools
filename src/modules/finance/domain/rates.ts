@@ -1,5 +1,7 @@
 import { decimalSeparator, numberFormat, tf } from "../locale";
-import { ParsedLedger, parse, type ParseResult } from "@rustledger/wasm";
+import { isRecord, isList } from "../../../core/values";
+import { ParsedLedger } from "@rustledger/wasm";
+import { withSource } from "./ledger-source";
 
 export const fxUnits = ["TRY", "RUB", "USDT"] as const;
 export type FxUnit = typeof fxUnits[number];
@@ -18,8 +20,9 @@ const positive = (value: number) => Number.isFinite(value) && value > 0;
 const validDay = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(day)
   && Number.isFinite(Date.parse(day)) && shift(day, 0) === day;
 
-export function isRate(rate: Rate | undefined): rate is Rate {
-  return !!rate && positive(rate.value) && validDay(rate.date);
+export function isRate(rate: unknown): rate is Rate {
+  return isRecord(rate) && typeof rate.value === "number" && positive(rate.value)
+    && typeof rate.date === "string" && validDay(rate.date);
 }
 
 function dateFromCbr(date: string) {
@@ -62,15 +65,15 @@ export function parseCbrRange(source: string, from: string, through: string) {
 }
 
 export function parseKraken(source: ArrayBuffer, today: string) {
-  const json = JSON.parse(new TextDecoder().decode(source)) as {
-    error?: string[]; result?: Record<string, unknown>;
-  };
-  const rows = Object.values(json.result ?? {}).find(Array.isArray);
-  if (json.error?.length !== 0 || !rows) throw Error(tf($ => $.rates.emptyKrakenResponse));
+  const json: unknown = JSON.parse(new TextDecoder().decode(source));
+  const rows = isRecord(json) && isList(json.error) && !json.error.length && isRecord(json.result)
+    ? Object.values(json.result).find(isList) : undefined;
+  if (!rows) throw Error(tf($ => $.rates.emptyKrakenResponse));
   const points = new Map<string, number>();
   for (const row of rows) {
-    if (!Array.isArray(row) || !Number.isSafeInteger(row[0])
-        || row[0] % 86400 !== 0 || !Number.isSafeInteger(row[7])) continue;
+    if (!isList(row) || typeof row[0] !== "number" || !Number.isSafeInteger(row[0]) || Math.abs(row[0]) > 8.64e12
+        || row[0] % 86400 !== 0 || typeof row[7] !== "number" || !Number.isSafeInteger(row[7])
+        || (typeof row[4] !== "string" && typeof row[4] !== "number")) continue;
     const date = utcDay(new Date(row[0] * 1000));
     const close = Number(row[4]);
     if (date < today && positive(close) && row[7] > 0) points.set(date, 1 / close);
@@ -87,7 +90,9 @@ export async function latestRates(request: RequestBytes, today: string): Promise
       return date && value ? { USDT: { date, value } } : {};
     }),
   ]);
-  return Object.assign({}, ...results.flatMap(result => result.status === "fulfilled" ? [result.value] : []));
+  const rates: Rates = {};
+  for (const result of results) if (result.status === "fulfilled") Object.assign(rates, result.value);
+  return rates;
 }
 
 function monthBounds(month: string) {
@@ -199,9 +204,9 @@ function readHistoryLayout(source: string): HistoryLayout {
         ? offsets[range.end_line] + range.end_character : source.length;
       // Symbol coordinates select the text; rustledger supplies its price
       // amount and currencies, including expressions and thousands separators.
-      const parsed: ParseResult = parse(source.slice(start, end));
-      const price = parsed.ledger?.directives.find(directive => directive.type === "price");
-      if (!price || parsed.errors.length) throw Error(tf($ => $.rates.invalidPriceLine, { line: (index + 1) }));
+      const price = withSource(source.slice(start, end), parsed => parsed.getParseErrors().length ? undefined
+        : parsed.getDirectives().find(directive => directive.type === "price"));
+      if (!price) throw Error(tf($ => $.rates.invalidPriceLine, { line: (index + 1) }));
       const { date, currency, amount } = price;
       const unit = fxUnits.find(key => key === (currency === "USD" ? amount.currency : currency));
       if (!unit || !date.endsWith("-01") || (currency !== "USD" && amount.currency !== "USD")) continue;
@@ -397,7 +402,7 @@ export async function fillHistory(source: string, today: string, request: Reques
     const query = new URLSearchParams({
       date_req1: dateToCbr(from), date_req2: dateToCbr(through), VAL_NM_RQ: id,
     });
-    return parseCbrRange(xml.decode(await request(cbr + "XML_dynamic.asp?" + query)), from, through);
+    return parseCbrRange(xml.decode(await request(cbr + "XML_dynamic.asp?" + query.toString())), from, through);
   };
   const [usd, lira, tether] = await Promise.allSettled([
     fiat.length ? range("R01235") : Promise.resolve(new Map<string, number>()),

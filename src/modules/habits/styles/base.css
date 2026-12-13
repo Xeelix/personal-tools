@@ -1,8 +1,25 @@
 /* Button reset shared by the plugin's custom buttons */
-.hg-yearbtn, .hg-archbtn, .hg-abtn2, .hg-backbtn, .hg-circbtn, .hg-nh-chip, .hg-items-x, .hg-gt {
-  appearance: none; display: inline-block; margin: 0; padding: 0; border: 0; background: none;
-  box-shadow: none; font: inherit; color: inherit; text-align: inherit; text-decoration: none;
+.hg-yearbtn,
+.hg-archbtn,
+.hg-abtn2,
+.hg-backbtn,
+.hg-circbtn,
+.hg-nh-chip,
+.hg-items-x,
+.hg-gt {
+  appearance: none;
+  display: inline-block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  text-decoration: none;
 }
+
 .hg-wrap {
   display: flex;
   flex-direction: column;
@@ -11,6 +28,16 @@
 }
 
 /* Layout helpers */
-.hg-stats-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.hg-nh-num.hg-nh-num-wide { width: 84px; }
-.hg-hidden-color { position: fixed; opacity: 0; pointer-events: none; }
+.hg-stats-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.hg-nh-num.hg-nh-num-wide {
+  width: 84px;
+}
+
+.hg-hidden-color {
+  position: fixed;
+  opacity: 0;
+  pointer-events: none;
+}

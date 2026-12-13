@@ -3,10 +3,11 @@ import {
   Notice,
   requestUrl,
   Plugin,
-  TFile, TFolder,
+  TFile, TFolder, View,
 } from "obsidian";
 import { paths as bookFilePaths, bookPaths, bookPathsList, resolveBookPaths, type ActiveBookPaths, type Book, type DirectoryEdit } from "./domain/book";
 import { openDashboardNote } from "../../core/navigation";
+import { registerBlocks } from "../../core/markdown-blocks";
 import { t } from "../../core/i18n";
 import { FinanceWidget } from "./ui/widget";
 import { Dashboard, FinanceDashboardBlock, viewType } from "./ui/dashboard";
@@ -22,6 +23,7 @@ import { localDate, type ReportPeriod } from "./domain/report-period";
 import { fillHistory, utcDay } from "./domain/rates";
 
 import { LiveRates } from "./services/live-rates";
+import { watchBook, watchClock } from "./services/book-events";
 
 const displayCurrencyKey = "personal-tools:display-currency";
 const displayPeriodKey = "personal-tools:display-period";
@@ -74,7 +76,7 @@ export class Finance {
   readonly rates: LiveRates;
   private ratesDialog?: FinanceFormModal;
   private calendarDay = "";
-  private dayTimer?: ReturnType<typeof setTimeout>;
+  private dayTimer?: number;
 
   get displayCurrency(): string {
     const stored: unknown = this.app.loadLocalStorage(displayCurrencyKey);
@@ -112,7 +114,7 @@ export class Finance {
     }, () => {
       this.ratesDialog = undefined;
       if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-      else if (trigger) this.app.workspace.activeLeaf?.view.containerEl
+      else if (trigger) this.app.workspace.getActiveViewOfType(View)?.containerEl
         .querySelector<HTMLElement>(".finance-complete-rates")?.focus({ preventScroll: true });
     });
     this.ratesDialog.open();
@@ -319,7 +321,7 @@ export class Finance {
         if (failure instanceof BookWriteConflict && failure.committed) new Notice(failure.message, 10000);
         else if (failure && result.kind === "draft") {
           if (failure instanceof BookWriteConflict && failure.cause instanceof engine.BatchError) throw failure.cause;
-          throw failure;
+          throw failure instanceof Error ? failure : Error(typeof failure === "string" ? failure : tf($ => $.entry.unknownSaveOutcome), { cause: failure });
         }
         return result;
       });
@@ -386,7 +388,7 @@ export class Finance {
   async read(): Promise<Book> {
     const selected = this.activePaths();
     const paths = this.activeFiles(selected);
-    const result = Object.fromEntries(await Promise.all(paths.map(async path => [path, await this.setupHost.read(path)])));
+    const result = Object.fromEntries(await Promise.all(paths.map(async path => [path, await this.setupHost.read(path)] as const)));
     const current = this.activeFiles(this.activePaths());
     if (paths.length !== current.length || current.some(path => !Object.hasOwn(result, path)))
       throw Error(tf($ => $.commands.pathsChangedWhileReading));
@@ -429,7 +431,7 @@ export class Finance {
     this.surfaces.clear();
     this.invalidate();
     this.input?.close();
-    this.ratesDialog?.close();
+    this.ratesDialog?.dispose();
   }
 
   private refreshViews() {
@@ -452,8 +454,8 @@ export class Finance {
     const midnight = new Date(now.getTime()).setHours(24, 0, 0, 0);
     if (this.unloaded) return day;
     // Timeouts measure elapsed time; a wall-clock adjustment can leave the same midnight timestamp.
-    clearTimeout(this.dayTimer);
-    this.dayTimer = setTimeout(() => this.checkLocalDay(), Math.max(1, midnight - now.getTime()));
+    window.clearTimeout(this.dayTimer);
+    this.dayTimer = window.setTimeout(() => this.checkLocalDay(), Math.max(1, midnight - now.getTime()));
     if (day !== this.calendarDay) {
       const rollover = !!this.calendarDay;
       this.calendarDay = day;
@@ -491,41 +493,15 @@ export class Finance {
       open: (path, line) => this.openSource(path, line),
     });
     this.plugin.registerView(viewType, (leaf) => new Dashboard(leaf, this));
-    this.plugin.registerMarkdownCodeBlockProcessor("finance", (source, el, ctx) => {
-      if (this.unloaded) return;
-      ctx.addChild(source.trim() ? new FinanceWidget(el, this, source) : new FinanceDashboardBlock(el, this));
-    });
+    registerBlocks(this.plugin, "finance", (el, source) =>
+      source.trim() ? new FinanceWidget(el, this, source) : new FinanceDashboardBlock(el, this));
 
-    const isBookPath = (path: string) => bookFilePaths.some(p => p === path || p.startsWith(path + "/"));
-    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
-    let refreshAfterLayout = false;
-    const scheduleRefresh = () => {
-      clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => this.refreshViews(), 120);
-    };
-    const changed = (file: { path: string }, previousPath?: string) => {
-      if (!isBookPath(file.path) && !(previousPath && isBookPath(previousPath))) return;
+    watchBook(this.plugin, () => {
       this.writes.changed();
       this.invalidate();
-      // Restored views may read the book during startup. Invalidate immediately,
-      // but wait to refresh the UI until the initial Vault events have settled.
-      if (this.app.workspace.layoutReady) scheduleRefresh();
-      else refreshAfterLayout = true;
-    };
-    this.plugin.register(() => clearTimeout(refreshTimer));
-    this.plugin.registerEvent(this.app.vault.on("create", changed));
-    this.plugin.registerEvent(this.app.vault.on("modify", changed));
-    this.plugin.registerEvent(this.app.vault.on("delete", changed));
-    this.plugin.registerEvent(this.app.vault.on("rename", changed));
-    this.app.workspace.onLayoutReady(() => {
-      if (refreshAfterLayout && !this.unloaded) scheduleRefresh();
-    });
-    const checkDay = () => { this.checkLocalDay(); };
-    checkDay();
-    this.plugin.registerDomEvent(window, "focus", checkDay);
-    this.plugin.registerDomEvent(document, "visibilitychange", () => { if (!document.hidden) checkDay(); });
-    this.plugin.registerEvent(this.app.workspace.on("active-leaf-change", checkDay));
-    this.plugin.register(() => clearTimeout(this.dayTimer));
+    }, () => this.refreshViews());
+    watchClock(this.plugin, () => { this.checkLocalDay(); });
+    this.plugin.register(() => window.clearTimeout(this.dayTimer));
     this.plugin.addCommand({ id: "fill-rates", name: tf($ => $.commands.fillAverages), callback: () => this.openRatesCompletion() });
     this.plugin.addCommand({ id: "add-operation", name: tf($ => $.commands.addTransaction), callback: () => void this.openInput() });
     this.plugin.addCommand({ id: "open", name: tf($ => $.commands.openFinance), callback: () => this.openDashboard() });

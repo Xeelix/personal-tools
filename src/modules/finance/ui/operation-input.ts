@@ -1,36 +1,33 @@
-import { decimalSeparator, groupSeparator, numberFormat, tf } from "../locale";
+import { decimalSeparator, tf } from "../locale";
+import { amountText, ExchangePreview, rateFormat, type ExchangeServices } from "./exchange-preview";
+import { localDate } from "../domain/report-period";
 import { Modal, Notice, Platform, type App } from "obsidian";
 import { renderAccountChoice } from "./account-choice";
 import { labelFinanceDialog } from "./finance-modal";
 import { inflow, OperationCatalog } from "../domain/operation-catalog";
 import { JournalOutcomeError, type InputState, type JournalSave, type Row } from "../storage/journal-save";
-import { actualExchange, displayExchangeDifference, exchangeQuote, historyRates, type DatedExchangeRate, type Rates } from "../domain/rates";
+import { actualExchange } from "../domain/rates";
 import type { AccountCatalog } from "../domain/book-snapshot";
 import type { DraftEntry, Entry, OperationKind, ReconciliationPreview } from "../domain/ledger";
 
 type Engine = typeof import("../domain/ledger");
-type InputServices = {
+type InputServices = ExchangeServices & {
   engine: Engine;
   catalog?: AccountCatalog;
-  priceSource?: string;
+
   initialAccount?: string;
   initialKind?: "Сверка";
   initialReason?: "opening";
   onClosed?: () => void;
   state: InputState;
   journal: JournalSave;
-  cachedRates: () => Rates;
-  dailyExchange: (from: string, to: string, date: string, rates: Rates) => DatedExchangeRate | undefined;
-  refreshRates: () => Promise<boolean>;
+
   previewReconciliation: (rows: Row[], index: number) => Promise<ReconciliationPreview>;
   save: (rows: Row[], expected: ReadonlyMap<string, string>) => Promise<InputState>;
   openJournal: (line: number, expectedSource?: string) => Promise<void>;
 };
 
-const today = () => {
-  const date = new Date();
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-};
+
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
   n.toString(16).padStart(2, "0"),
 ).join("");
@@ -52,24 +49,13 @@ const operationLabel = (entry: DraftEntry) => isOpening(entry)
 const mismatchMessage = () => tf($ => $.entry.balanceMismatch);
 
 
-const rateFormat = numberFormat({ maximumSignificantDigits: 6 });
-
-function amountText(amount: string, unit: string) {
-  const text = amount.trim();
-  if (!/^-?\d+(?:[.,]\d+)?$/.test(text)) return [text, unit].filter(Boolean).join(" ");
-  const [whole, fraction] = text.split(/[.,]/);
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, groupSeparator()).replace(/^-/, "−");
-  const value = fraction ? grouped + decimalSeparator() + fraction : grouped;
-  return [value, unit].filter(Boolean).join("\u00a0");
-}
-
 export class OperationInput extends Modal {
   private rows: Row[];
   private active = 0;
   private editing = false;
   private listScrollTop = 0;
   private readonly choices: OperationCatalog;
-  private priceSource?: string;
+  private readonly exchange: ExchangePreview;
   private saving = false;
   private displayed = false;
   private issue?: { index?: number; field?: keyof Entry; message: string };
@@ -77,9 +63,7 @@ export class OperationInput extends Modal {
   private state: InputState;
   private locked = false;
   private draftWarning?: string;
-  private rateHistory?: ReturnType<typeof historyRates>;
-  private rateError?: string;
-  private requestedRates = false;
+
   private openingReceipt = false;
   private openComments = new Map<string, boolean>();
   private reconciliations = new Map<string, { key: string; value?: ReconciliationPreview; error?: string }>();
@@ -87,7 +71,7 @@ export class OperationInput extends Modal {
   constructor(app: App, private services: InputServices) {
     super(app);
     this.choices = new OperationCatalog(services.engine.groups, services.catalog);
-    this.priceSource = services.priceSource;
+    this.exchange = new ExchangePreview(services);
     this.state = services.state;
     this.rows = this.state.rows.length ? this.state.rows : [this.newRow()];
     this.reportRestoredDraft();
@@ -95,11 +79,7 @@ export class OperationInput extends Modal {
 
   refreshCatalog(catalog?: AccountCatalog, priceSource?: string) {
     const catalogChanged = JSON.stringify(this.choices.catalog) !== JSON.stringify(catalog);
-    if (priceSource !== this.priceSource) {
-      this.priceSource = priceSource;
-      this.rateHistory = undefined;
-      this.rateError = undefined;
-    }
+    this.exchange.setSource(priceSource);
     this.choices.catalog = catalog;
     if (!this.saving) this.reconciliations.clear();
     if (!this.displayed || this.saving || this.state.kind !== "draft") return;
@@ -108,9 +88,8 @@ export class OperationInput extends Modal {
       return;
     }
 
-    const focused = this.contentEl.ownerDocument.activeElement;
-    const focus = focused instanceof HTMLElement && this.contentEl.contains(focused) ? focused.dataset.focus : undefined;
-    const editable = focused instanceof HTMLInputElement && focus && focused.type === "text" ? focused : undefined;
+    const focus = this.contentEl.querySelector<HTMLElement>("[data-focus]:focus")?.dataset.focus;
+    const editable = this.contentEl.querySelector<HTMLInputElement>('input[type="text"]:focus');
     this.render(focus, false, true);
     const replacement = focus ? this.contentEl.querySelector<HTMLInputElement>(`input[data-focus="${focus}"]`) : null;
     if (editable && replacement?.type === "text" && editable.selectionStart !== null)
@@ -151,7 +130,7 @@ export class OperationInput extends Modal {
   private newRow(previous?: DraftEntry): Row {
     const entry: DraftEntry = {
       id: newId(), kind: previous ? "Расход" : this.services.initialKind ?? "Расход",
-      account: "", date: previous?.date || today(),
+      account: "", date: previous?.date || localDate(),
       amount: "", received: "", narration: "", currency: "", receivedCurrency: "",
       source: previous && inflow(previous.kind) ? previous.target : previous?.source || this.services.initialAccount || "", target: "",
     };
@@ -270,6 +249,7 @@ export class OperationInput extends Modal {
       }
       return error instanceof Error ? error.message : String(error);
     }
+    return undefined;
   }
 
   private updateSummary(operation: Row) {
@@ -320,7 +300,7 @@ export class OperationInput extends Modal {
       const contextLabel = row.querySelector<HTMLElement>(".finance-input-row-context")!;
       contextLabel.setText(context);
       contextLabel.hidden = !context;
-      if (row instanceof HTMLButtonElement) {
+      if (row.matches("button")) {
         const issue = this.rowIssue(operation);
         const warning = item.querySelector<HTMLElement>(".finance-input-row-warning");
 
@@ -337,7 +317,9 @@ export class OperationInput extends Modal {
 
     if (operation === this.rows[this.active]) {
       const editing = this.contentEl.querySelector<HTMLElement>(".finance-input-fields > .finance-exchange-preview");
-      if (editing) this.updateExchangePreview(editing, entry, this.rows.length === 1);
+      if (editing) this.exchange.render(editing, entry, this.rows.length === 1, this.state.kind === "draft" ? () => {
+        if (this.displayed && this.state.kind === "draft") this.rows.forEach(row => this.updateSummary(row));
+      } : undefined);
       const reconcile = this.contentEl.querySelector<HTMLElement>(".finance-reconciliation-preview");
       if (reconcile) this.updateReconciliationPreview(reconcile, operation);
     }
@@ -395,76 +377,6 @@ export class OperationInput extends Modal {
     }
   }
 
-  private updateExchangePreview(preview: HTMLElement, entry: DraftEntry, showTotals: boolean) {
-    preview.hidden = entry.kind !== "Обмен";
-    preview.empty();
-    if (preview.hidden) return;
-
-    const hasAmounts = entry.amount.trim() || entry.received.trim();
-    preview.hidden = !hasAmounts;
-    if (!hasAmounts) return;
-
-    if (showTotals) {
-      const totals = preview.createSpan({ cls: "finance-exchange-totals" });
-      totals.createSpan({ text: entry.amount.trim() ? amountText(entry.amount, entry.currency) : "—" });
-      totals.createSpan({ text: "→", cls: "finance-exchange-arrow" });
-      totals.createSpan({ text: entry.received.trim() ? amountText(entry.received, entry.receivedCurrency) : "—" });
-    }
-    if (!this.rateHistory) {
-      try { this.rateHistory = historyRates(this.priceSource ?? ""); }
-      catch (error) {
-        this.rateError = error instanceof Error ? error.message : String(error);
-        this.rateHistory = new Map();
-      }
-    }
-    const currentDay = today();
-    const exchange = {
-      ...entry, currency: entry.currency.trim().toUpperCase(), receivedCurrency: entry.receivedCurrency.trim().toUpperCase(),
-    };
-    if (this.state.kind === "draft" && !this.requestedRates &&
-      entry.date.slice(0, 7) === currentDay.slice(0, 7) && entry.date <= currentDay) {
-      this.requestedRates = true;
-      void this.services.refreshRates().then(changed => {
-        if (changed && this.displayed && this.state.kind === "draft") this.rows.forEach(row => this.updateSummary(row));
-      }).catch(() => {});
-    }
-
-    const cached = this.services.cachedRates();
-    const quote = exchangeQuote(exchange, currentDay, cached, this.rateHistory,
-      (from, to, day) => this.services.dailyExchange(from, to, day, cached));
-    if (!quote) {
-      preview.hidden = !showTotals;
-      return;
-    }
-
-    const perUnit = (rate: number) => "1 " + entry.currency + " = " + rateFormat.format(rate) + " " + entry.receivedCurrency;
-    const actual = preview.createSpan({ cls: "finance-exchange-quote" });
-    actual.createSpan({ text: tf($ => $.entry.exchangeRate), cls: "finance-exchange-label" });
-    actual.createSpan({ text: perUnit(quote.rate), cls: "finance-exchange-rate" });
-
-    const benchmark = preview.createSpan({ cls: "finance-exchange-benchmark" });
-    const comparison = quote.comparison;
-    if (!comparison) {
-      const conflict = quote.conflicts?.length ? tf($ => $.rates.conflictingPrices, { prices: quote.conflicts.join(", ") }) : undefined;
-      const historyError = entry.date.slice(0, 7) < currentDay.slice(0, 7) ? this.rateError : undefined;
-      benchmark.createSpan({ text: conflict ?? historyError ?? tf($ => $.entry.noComparisonRate), cls: "finance-exchange-label" });
-      return;
-    }
-
-    const { sign, text } = displayExchangeDifference(comparison.difference, exchange.receivedCurrency === "USDT" ? 4 : 2);
-    const label = sign === 0 ? tf($ => $.entry.rateDifference) : sign < 0 ? tf($ => $.entry.rateLoss) : tf($ => $.entry.rateGain);
-    const result = benchmark.createSpan({ cls: "finance-exchange-quote" });
-    result.createSpan({ text: label });
-    const value = result.createSpan({ text: text + "\u00a0" + entry.receivedCurrency, cls: "finance-exchange-difference" });
-    if (sign) value.addClass(sign < 0 ? "is-loss" : "is-gain");
-
-    const dates = comparison.dates.map(date => date.split("-").reverse().join(".")).join(" / ");
-    const period = comparison.monthly ? tf($ => $.rates.averagePeriod, { period: entry.date.slice(0, 7) }) : tf($ => $.rates.quotePeriod, { dates: dates });
-    const reference = benchmark.createSpan({ cls: "finance-exchange-quote finance-exchange-reference" });
-    reference.createSpan({ text: period, cls: "finance-exchange-label" });
-    reference.createSpan({ text: perUnit(comparison.rate) });
-  }
-
   private render(focus?: string, scroll = false, preserveFocus = false) {
     if (!this.displayed) return;
     const scrollTop = this.contentEl.querySelector(".finance-input-body")?.scrollTop ?? 0;
@@ -481,7 +393,7 @@ export class OperationInput extends Modal {
       this.rows.filter(row => row.touched).forEach((row, index) => {
         const item = saved.createEl("li", { cls: "finance-input-row", attr: { "data-row": row.entry.id } });
         const line = lines[index];
-        this.summary(item, line === undefined ? undefined : () => this.finishReceipt(line), tf($ => $.entry.openJournal));
+        this.summary(item, line === undefined ? undefined : () => void this.finishReceipt(line), tf($ => $.entry.openJournal));
         this.updateSummary(row);
       });
       const footer = this.contentEl.createDiv({ cls: "finance-input-footer" });
@@ -776,8 +688,7 @@ export class OperationInput extends Modal {
         const expanded = choose.getAttribute("aria-expanded") === "true";
         closePicker?.();
         if (expanded) return;
-        const slot = document.createElement("div");
-        slot.className = "finance-input-picker";
+        const slot = label.parentElement!.createDiv("finance-input-picker");
         label.after(slot);
         choose.setAttribute("aria-expanded", "true");
         const close = () => {

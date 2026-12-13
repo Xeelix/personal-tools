@@ -16,8 +16,7 @@ function samePattern(left: SearchQuery, right: SearchQuery) {
 }
 
 export function createLedgerSearchPanel(view: EditorView): Panel {
-  const dom = view.dom.ownerDocument.createElement("div");
-  dom.className = "finance-editor-search";
+  const dom = view.dom.doc.adoptNode(createDiv({ cls: "finance-editor-search" }));
   const queryControls = dom.createDiv({ cls: "finance-search-query" });
   const search = queryControls.createEl("input", {
     type: "text",
@@ -66,7 +65,7 @@ export function createLedgerSearchPanel(view: EditorView): Panel {
     replace = controls.createEl("input", {
       type: "text", placeholder: tf($ => $.editor.search.replaceWith), attr: { name: "replace", "aria-label": tf($ => $.editor.search.replaceWith) },
     });
-    replace.addEventListener("input", () => commit());
+    replace.addEventListener("input", event => { if (!event.isComposing) commit(); });
     replace.addEventListener("change", () => commit());
     button(controls, "replace", tf($ => $.editor.search.replaceNext), replaceNext);
     button(controls, "replaceAll", tf($ => $.editor.search.replaceAll), replaceAll);
@@ -145,12 +144,24 @@ export function createLedgerSearchPanel(view: EditorView): Panel {
   }
 
   search.addEventListener("input", (event) => {
-    if (!(event as InputEvent).isComposing) commit(true);
+    if (!event.isComposing) commit(true);
   });
-  search.addEventListener("compositionend", () => commit(true));
+  let confirmed: EventTarget | null = null;
+  let confirmedAt = -Infinity;
+  dom.addEventListener("compositionend", event => {
+    confirmed = event.target;
+    confirmedAt = event.timeStamp;
+    commit(confirmed === search);
+  });
   search.addEventListener("change", () => commit());
   dom.addEventListener("keydown", (event) => {
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+    if (event.defaultPrevented || event.isComposing || event.key === "Process") return;
+    // WebKit may send the confirming Enter after compositionend with isComposing=false.
+    if (event.key === "Enter" && event.target === confirmed && event.timeStamp - confirmedAt < 30) {
+      confirmed = null;
+      event.preventDefault();
+      return;
+    }
     if (runScopeHandlers(view, event, "search-panel")) {
       event.preventDefault();
       return;

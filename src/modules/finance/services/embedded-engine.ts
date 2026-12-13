@@ -1,4 +1,3 @@
-import init from "@rustledger/wasm";
 import { gunzipSync } from "fflate";
 import * as ledger from "../domain/ledger";
 
@@ -20,19 +19,20 @@ function decode(encoded: string) {
   return bytes.subarray(0, offset);
 }
 
-function embeddedSource() {
+function compileEmbeddedEngine() {
   const gzip = decode(RUSTLEDGER_GZIP);
-  if (typeof DecompressionStream === "function" && typeof Response === "function" &&
+  if (typeof WebAssembly.compileStreaming === "function" &&
+      typeof DecompressionStream === "function" && typeof Response === "function" &&
       typeof Blob === "function" && typeof Blob.prototype.stream === "function") {
     const stream = new Blob([gzip]).stream().pipeThrough(new DecompressionStream("gzip"));
-    return new Response(stream, { headers: { "Content-Type": "application/wasm" } });
+    return WebAssembly.compileStreaming(new Response(stream, { headers: { "Content-Type": "application/wasm" } }));
   }
   const bytes = new Uint8Array(RUSTLEDGER_SIZE);
   gunzipSync(gzip, { out: bytes });
-  return bytes;
+  return WebAssembly.compile(bytes);
 }
 
 export async function loadEngine() {
-  await init({ module_or_path: embeddedSource() });
+  ledger.initializeEngine(await compileEmbeddedEngine());
   return ledger;
 }

@@ -1,5 +1,6 @@
 import { MarkdownView, normalizePath, parseYaml, TFile, TFolder } from "obsidian";
 import type { App } from "obsidian";
+import { hasControl, isRecord } from "../../../core/values";
 import { fmGet, normalizeUnit } from "../domain/frontmatter";
 import { HabitConflict, readDays, rewriteDay, validDate } from "../domain/records";
 import type { DayMode, DayValue } from "../domain/records";
@@ -24,7 +25,7 @@ export function numMap(v: unknown): MonthMap {
 export function folderValue(v: unknown): string | null {
   if (typeof v !== "string") return null;
   const path = v.trim();
-  if (!path || /^[\/\\]|[\\:*?"<>|\u0000-\u001f]/.test(path)) return null;
+  if (!path || hasControl(path) || /^[/\\]|[\\:*?"<>|]/.test(path)) return null;
   if (path.split("/").some(part => !part || part.trim() !== part || part.startsWith("."))) return null;
   return normalizePath(nfc(path));
 }
@@ -231,8 +232,9 @@ export class HabitsStorage {
       if (keys.length) {
         // Obsidian reserializes the YAML block. Leave possible comments intact instead.
         if (/(?:^|\s)#/.test(frontmatterYaml(disk) ?? "")) throw new CommentedFrontmatter();
-        await this.app.fileManager.processFrontMatter(s.file, fm => {
+        await this.app.fileManager.processFrontMatter(s.file, (fm: unknown) => {
           this.assertFile(s);
+          if (!isRecord(fm)) throw new HabitConflict(s.path);
           if (keys.some(k => !equal(fm[k], base[k]) && !equal(fm[k], wanted[k]))) throw new HabitConflict(s.path);
           for (const k of keys) {
             if (Object.hasOwn(wanted, k)) fm[k] = wanted[k]; else delete fm[k];

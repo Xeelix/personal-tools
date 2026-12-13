@@ -1,4 +1,5 @@
-import { parse, ParsedLedger, type Ledger } from "@rustledger/wasm";
+import { ParsedLedger, type Ledger } from "@rustledger/wasm";
+import { withSource } from "./ledger-source";
 import { reconciliationReasons, shiftDay, type Book } from "./book";
 
 export type LastReconciliation = { date: string; account: string; currency: string; path: string; line: number };
@@ -29,7 +30,7 @@ export function findLastReconciliation(ledger: Ledger, files: Book, through: str
     if (type === "balance") {
       const statementDay = shiftDay(date, -1);
       const sourceLine = files[path].split("\n")[line - 1];
-      const directive = sourceLine && parse(sourceLine).ledger?.directives[0];
+      const directive = sourceLine && withSource(sourceLine, parsed => parsed.getDirectives()[0]);
       if (statementDay && directive && directive.type === "balance" && directive.account === account)
         return { date: statementDay, account, currency: directive.amount.currency, path, line };
       continue;
@@ -67,4 +68,5 @@ export function findLastReconciliation(ledger: Ledger, files: Book, through: str
       && typeof source?.[2] === "string" && !/^-?0(?:\.0+)?$/.test(source[2]))
       return { date, account, currency, path, line };
   }
+  return undefined;
 }

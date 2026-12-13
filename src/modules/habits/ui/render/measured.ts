@@ -4,6 +4,7 @@ import { addDays, fmt, monthKey, pad, toDate, weekMonthKey, weekStartOf } from "
 import { daysLabel, fmtDur, fmtNum, fmtQty } from "../../domain/format";
 import { freqOfWeek, goalForMonth, isSchedDay, scheduleAt } from "../../domain/stats";
 import { addMoreButton, enableHorizontalScroll, makeColorDot, stopEditorGrab } from "../controls";
+import { layoutCalendar } from "./dateFocus";
 import { renderWeekTop } from "./weekTop";
 import { modeTabs, renderPeriodView } from "./periodView";
 import { UNIT_HOURS } from "../../domain/constants";
@@ -235,12 +236,6 @@ export function renderMeasured(parent: HTMLElement, name: string, entries: Map<s
   }
   if (!rows) table.createDiv({ cls: "hg-empty", text: th($ => $.stats.emptyYear, { year }) });
 
-  window.requestAnimationFrame(() => {
-    scroll.classList.toggle("is-overflow", scroll.scrollWidth > scroll.clientWidth + 1);
-    if (year === today.getFullYear()) {
-      const t = scroll.querySelector(".is-today");
-      if (t?.instanceOf(HTMLElement) && t.parentElement) scroll.scrollLeft = t.parentElement.offsetLeft - scroll.clientWidth + 40;
-    }
-  });
+  layoutCalendar(scroll, year === today.getFullYear() ? "today" : "start");
   return card;
 }

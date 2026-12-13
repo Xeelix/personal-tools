@@ -1,4 +1,7 @@
-.finance-accounts > [hidden] { display: none; }
+.finance-accounts > [hidden] {
+  display: none;
+}
+
 .finance-input-field button.finance-choose {
   display: flex;
   flex-direction: column;
@@ -11,8 +14,13 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
 .finance-choose .finance-muted,
-.finance-account-name .finance-muted { font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.finance-account-name .finance-muted {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
 .finance-account-branch,
 .finance-account-choice {
   margin-inline-start: calc(var(--finance-account-depth) * var(--size-4-3));
@@ -33,12 +41,15 @@
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  column-gap: var(--size-4-2);
+  gap: 0 var(--size-4-2);
   min-block-size: 1.5em;
   font-weight: var(--font-medium);
 }
 
-.finance-account-choice-name { min-inline-size: 0; }
+.finance-account-choice-name {
+  min-inline-size: 0;
+}
+
 .finance-account-choice-currencies {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
@@ -52,7 +63,9 @@
   overflow-wrap: anywhere;
 }
 
-.finance-exchange-preview[hidden] { display: none; }
+.finance-exchange-preview[hidden] {
+  display: none;
+}
 
 .finance-input-fields > .finance-exchange-preview {
   border-block-start: 1px solid var(--background-modifier-border);
@@ -63,21 +76,23 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: var(--size-4-2);
+  gap: 0 var(--size-4-2);
   font-size: var(--font-ui-medium);
   font-weight: var(--font-semibold);
 }
 
 .finance-exchange-arrow,
 .finance-exchange-label,
-.finance-exchange-reference { color: var(--text-muted); }
+.finance-exchange-reference {
+  color: var(--text-muted);
+}
 
 .finance-exchange-quote {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  column-gap: var(--size-4-3);
+  gap: 0 var(--size-4-3);
   font-size: var(--font-ui-small);
 }
 
@@ -90,10 +105,21 @@
 }
 
 .finance-exchange-rate,
-.finance-exchange-difference { font-weight: var(--font-semibold); }
-.finance-exchange-difference.is-loss { color: var(--text-error); }
-.finance-exchange-difference.is-gain { color: var(--text-success, var(--text-normal)); }
-.finance-exchange-reference { font-size: var(--font-ui-smaller); }
+.finance-exchange-difference {
+  font-weight: var(--font-semibold);
+}
+
+.finance-exchange-difference.is-loss {
+  color: var(--text-error);
+}
+
+.finance-exchange-difference.is-gain {
+  color: var(--text-success, var(--text-normal));
+}
+
+.finance-exchange-reference {
+  font-size: var(--font-ui-smaller);
+}
 
 .finance-dashboard .finance-account-link {
   display: inline;
@@ -108,5 +134,13 @@
   background: transparent;
   box-shadow: none;
 }
-.finance-dashboard .finance-account-link:hover { color: var(--text-accent); text-decoration: underline; }
-.finance-book-issues summary { cursor: pointer; color: var(--text-muted); }
+
+.finance-dashboard .finance-account-link:hover {
+  color: var(--text-accent);
+  text-decoration: underline;
+}
+
+.finance-book-issues summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}

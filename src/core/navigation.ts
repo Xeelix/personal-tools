@@ -1,5 +1,7 @@
-import { addIcon, App, Notice, setIcon, normalizePath, Plugin, TFile, TFolder, WorkspaceLeaf } from "obsidian";
+import { addIcon, App, MarkdownRenderChild, Notice, removeIcon, setIcon, normalizePath, Plugin, TFile, TFolder, WorkspaceLeaf } from "obsidian";
+import { registerBlocks } from "./markdown-blocks";
 import { t } from "./i18n";
+import { hasControl } from "./values";
 import { moduleIds, modules, type Dashboard, type ModuleId } from "./registry";
 
 const iconId = "personal-tools-pt";
@@ -19,16 +21,18 @@ export function registerNavigation(
   if (!enabled.length) return;
 
   addIcon(iconId, '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100" fill="currentColor" stroke="none"><g transform="translate(6 0) skewX(-6)"><path class="pt-monogram" fill-rule="evenodd" d="M8 88V25Q8 12 21 12H40A25 25 0 0 1 40 62H28V74Q28 88 14 88ZM28 29V45H39A8 8 0 0 0 39 29Z"/><path class="pt-monogram" d="M66 52H94Q94 66 83 66H77V80Q77 91 66 91H60V66H48Q60 63 66 52Z"/></g></svg>');
+  plugin.register(() => removeIcon(iconId));
   const openHome = async () => {
     try { await openDashboardNote(plugin.app, homePath(), homeTemplate(active)); }
     catch { new Notice(t($ => $.home.error)); }
   };
   plugin.addRibbonIcon(iconId, "Personal Tools", openHome);
   plugin.addCommand({ id: "home", name: t($ => $.home.open), callback: openHome });
-  plugin.registerMarkdownCodeBlockProcessor("personal-tools", (source, el) => {
+  registerBlocks(plugin, "personal-tools", (el, source) => {
+    const block = new MarkdownRenderChild(el);
     if (!/^view:\s*navigation$/.test(source.trim())) {
       el.createDiv({ text: t($ => $.home.invalid), attr: { role: "alert" } });
-      return;
+      return block;
     }
     const nav = el.createEl("nav", { cls: "pt-navigation", attr: { "aria-label": "Personal Tools" } });
     for (const id of enabled) {
@@ -36,8 +40,9 @@ export function registerNavigation(
       setIcon(button.createSpan(), modules[id].icon);
       button.createSpan({ text: modules[id].label() });
       setIcon(button.createSpan(), "chevron-right");
-      button.onclick = () => void active.get(id)?.openDashboard();
+      block.registerDomEvent(button, "click", () => void active.get(id)?.openDashboard());
     }
+    return block;
   });
 }
 
@@ -46,7 +51,7 @@ const openQueues = new WeakMap<App, Promise<void>>();
 
 export function validDashboardPath(path: string): boolean {
   return /\.md$/i.test(path) && !/\.beancount\.md$/i.test(path)
-    && !/[\\\x00-\x1f\x7f:*?"<>|]/.test(path)
+    && !hasControl(path) && !/[\\\x7f:*?"<>|]/.test(path)
     && path.split("/").every(part => part && !part.startsWith(".") && part.trim() === part);
 }
 

@@ -6,10 +6,10 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { StringDecoder } from "node:string_decoder";
 import { fileURLToPath } from "node:url";
-import { verifyEditorRouting, verifyMarkdown } from "./markdown.mjs";
+import { verifyEditorRouting, verifyEditorWrites, verifyMarkdown } from "./markdown.mjs";
 import { verifyOverviewRange } from "./overview-range.mjs";
 import { verifyManualBook } from "./manual-book.mjs";
-import { verifyEditorRecovery, verifyEditorSearch, verifyOperations } from "./operation-ui.mjs";
+import { verifyEditorSearch, verifyOperations } from "./operation-ui.mjs";
 import { verifyModules } from "./modules.mjs";
 
 const editorRoutingOnly = process.argv.includes("--editor-routing");
@@ -1321,6 +1321,9 @@ async function verify(call) {
   await capture("rates-book-and-device");
   const auto = dom(".finance-rates-setting input");
   await ev(dom(".finance-rates-settings summary") + ".click()");
+  assert.equal(await ev(auto + ".checked"), false);
+  await ev(auto + ".click()");
+  assert.equal(await ev("app.loadLocalStorage('personal-tools:auto-rates')"), "on");
   await ev(auto + ".click()");
   assert.equal(await ev("app.loadLocalStorage('personal-tools:auto-rates')"), "off");
   await ev(dom(".finance-monthly summary") + ".click()");
@@ -1406,7 +1409,7 @@ async function verify(call) {
   await ev(frame);
   await showTab(ev, wait, "home");
   await verifyOperations(ev, wait, pressKey);
-  await verifyEditorRecovery(ev, wait);
+  await verifyEditorWrites(ev, wait, clickAt);
   if (screenshots) await resize(860, 790);
   const journalBeforeScreenshots = await verifyThemes(ev, wait, capture, resize, open);
   await resize(375, 780, true);

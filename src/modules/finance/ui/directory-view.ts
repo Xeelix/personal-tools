@@ -63,7 +63,7 @@ export class DirectoryView {
 
   release() {
     this.closeActions?.();
-    this.dialog?.close();
+    this.dialog?.dispose();
     this.openingBalanceAccount = undefined;
     this.pendingFocus.clear();
     this.expandedInactive.clear();
@@ -208,7 +208,7 @@ export class DirectoryView {
           style = styleEditor(fields, () => account.account, input, byPath, pickIcon);
           input.oninput = () => { name = input.value; };
           const identity = fields.createDiv("finance-form-identity");
-          identity.createEl("span", { text: tf($ => $.directory.pathInBook) });
+          identity.createSpan({ text: tf($ => $.directory.pathInBook) });
           identity.createEl("code", { text: account.account });
           identity.createEl("small", { text: tf($ => $.directory.pathHint) });
           if (kind === "accounts" && account.account.startsWith("Assets:")) {
@@ -342,11 +342,13 @@ export class DirectoryView {
 
         if (!account && archivedTree) menuToggle.hidden = true;
         const menu = actions.createDiv("finance-popup finance-directory-menu");
+        let outsideDoc: Document | undefined;
         menu.hidden = true;
         const closeMenu = (focus = false) => {
           menu.hidden = true;
           menuToggle.setAttribute("aria-expanded", "false");
-          root.ownerDocument.removeEventListener("pointerdown", onOutside, true);
+          outsideDoc?.removeEventListener("pointerdown", onOutside, true);
+          outsideDoc = undefined;
           if (this.closeActions === closeMenu) this.closeActions = undefined;
           if (focus) menuToggle.focus({ preventScroll: true });
         };
@@ -359,7 +361,8 @@ export class DirectoryView {
           menu.hidden = false;
           menuToggle.setAttribute("aria-expanded", "true");
           this.closeActions = closeMenu;
-          root.ownerDocument.addEventListener("pointerdown", onOutside, true);
+          outsideDoc = root.ownerDocument;
+          outsideDoc.addEventListener("pointerdown", onOutside, true);
           menu.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
         };
         actions.addEventListener("keydown", event => {
@@ -368,7 +371,7 @@ export class DirectoryView {
         actions.addEventListener("focusout", event => {
           const next = event.relatedTarget as Node | null;
           if (next && !actions.contains(next)) closeMenu();
-          else if (!next) window.setTimeout(() => {
+          else if (!next) actions.win.setTimeout(() => {
             if (actions.isConnected && !actions.contains(root.ownerDocument.activeElement)) closeMenu();
           }, 0);
         });

@@ -3,6 +3,7 @@ import { dateParts, monthName, dayName, th } from "../../locale";
 import { addDays, fmt, toDate, weekStartOf } from "../../domain/dates";
 import { computeStats, computeWeeklyStats, freqOfWeek, weekCounts } from "../../domain/stats";
 import { addMoreButton, enableHorizontalScroll, makeColorDot, stopEditorGrab } from "../controls";
+import { layoutCalendar } from "./dateFocus";
 import { renderChallenge } from "./challenge";
 import { renderMeasured } from "./measured";
 import { renderWeekTop } from "./weekTop";
@@ -169,12 +170,6 @@ export function renderHabit(parent: HTMLElement, name: string, set: Set<string>,
   enableHorizontalScroll(scroll);
   stopEditorGrab(scroll);
 
-  window.requestAnimationFrame(() => {
-    scroll.toggleClass("is-overflow", scroll.scrollWidth > scroll.clientWidth + 1);
-    if (!year || year === today.getFullYear()) {
-      const t = scroll.querySelector(".is-today");
-      scroll.scrollLeft = t?.instanceOf(HTMLElement) && t.parentElement ? t.parentElement.offsetLeft - scroll.clientWidth + 40 : scroll.scrollWidth;
-    } else scroll.scrollLeft = 0;
-  });
+  layoutCalendar(scroll, !year || year === today.getFullYear() ? "today-or-end" : "start");
   return card;
 }

@@ -14,6 +14,7 @@
 
 .hg-arow {
   --hg-on: var(--interactive-accent);
+
   display: flex;
   align-items: center;
   gap: 10px;

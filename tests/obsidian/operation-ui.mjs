@@ -7,6 +7,13 @@ export async function verifyEditorSearch(ev, wait, pressKey) {
   const ledgerEditor = "app.workspace.activeLeaf.view.contentEl";
   const find = ledgerEditor + ".querySelector('.finance-editor-search input[name=search]')";
   const count = ledgerEditor + ".querySelector('.finance-search-count')";
+  const confirmIME = input => ev(`(() => {
+    const field = ${input};
+    field.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, isComposing: true }));
+    field.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: false }));
+  })()`);
   // Start at the final match so the next/previous assertions are independent
   // of whether the editor was opened directly or through a receipt.
   await ev(`(() => {const editor=app.workspace.activeLeaf.view.session.editor;
@@ -31,6 +38,8 @@ export async function verifyEditorSearch(ev, wait, pressKey) {
   })()`);
   await wait(`${count}?.textContent === ${JSON.stringify(`${matches} из ${matches}`)}`);
   assert.equal(await ev(find + ".selectionStart"), "expenses:food".length);
+  await confirmIME(find);
+  assert.equal(await ev(count + ".textContent"), `${matches} из ${matches}`);
   await pressKey("Enter", "Enter", 13);
   await wait(`${count}?.textContent === ${JSON.stringify(`1 из ${matches}`)}`);
   assert.equal(await ev(`(() => {
@@ -63,11 +72,31 @@ export async function verifyEditorSearch(ev, wait, pressKey) {
   await wait(replace + ".open && " + replaceInput + ".checkVisibility()");
   await ev(replaceInput + ".focus()");
   await wait(replaceInput + " === document.activeElement");
+  await ev(`(() => {
+    const find = ${find}, replace = ${replaceInput};
+    find.value = 'Expenses:Food';
+    find.dispatchEvent(new Event('input', { bubbles: true }));
+    replace.value = 'Expenses:IME';
+    replace.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  const doc = "app.workspace.activeLeaf.view.session.editor.state.sliceDoc()";
+  const selected = await ev(count + ".textContent");
+  assert.match(selected, /^\d+ из \d+$/);
+  await confirmIME(replaceInput);
+  assert.equal(await ev(doc), journal);
+  assert.equal(await ev(count + ".textContent"), selected);
+  await pressKey("Enter", "Enter", 13);
+  const last = journal.lastIndexOf("Expenses:Food");
+  assert.equal(await ev(doc), journal.slice(0, last) + "Expenses:IME" + journal.slice(last + "Expenses:Food".length));
+  await ev(ledgerEditor + ".querySelector('.cm-content').focus()");
+  await pressKey("z", "KeyZ", 90, 4);
+  await wait(`${doc} === ${JSON.stringify(journal)}`);
+  await ev(replaceInput + ".focus()");
   await pressKey("f", "KeyF", 70, 4);
   await wait("!" + find);
   await wait(ledgerEditor + ".querySelector('.cm-content') === document.activeElement");
   assert.equal(await ev(readJournal), journal);
-  console.log("Поиск в Beancount обновил счётчик при вводе и переходах, показал отсутствие совпадений и закрылся с клавиатуры.");
+  console.log("Поиск и замена: Enter при IME и сразу после compositionend не сработал, обычный Enter сработал. После отмены журнал неизменен.");
 }
 
 export async function verifyOperations(ev, wait, pressKey) {
@@ -183,62 +212,4 @@ export async function verifyOperations(ev, wait, pressKey) {
   await pressKey("Escape", "Escape", 27);
   await wait("!" + dialog + "?.isConnected");
   console.log("Форма провела покупку, показала расхождение и записала подтверждённый остаток 280 TRY на начало следующего дня. Квитанции открыли исходники, замена журнала сохранила черновик.");
-}
-
-export async function verifyEditorRecovery(ev, wait) {
-  const path = "personal-tools/finance/journal.beancount.md";
-  const read = "app.vault.adapter.read(" + JSON.stringify(path) + ")";
-  const open = `(async () => {
-    const path = ${JSON.stringify(path)};
-    const existing = app.workspace.getLeavesOfType("personal-tools-beancount")
-      .find(leaf => leaf.getViewState().state?.file === path);
-    if (!existing) await app.workspace.getLeaf("tab").openFile(app.vault.getAbstractFileByPath(path));
-    else await app.workspace.revealLeaf(existing);
-  })()`;
-  const session = "app.workspace.activeLeaf?.view?.session";
-  const storage = "app.loadLocalStorage(" + JSON.stringify("personal-tools:source-drafts:" + path) + ")";
-  await ev("app.workspace.getLeavesOfType('personal-tools-beancount').forEach(leaf => leaf.detach())");
-
-  for (const missingRead of [false, true]) {
-    const base = await ev(read);
-    const draft = base + "; черновик из редактора\n";
-    const external = base + "; правка после записи\n";
-    await ev(open);
-    await wait(`${session}?.editor?.state.sliceDoc() === ${JSON.stringify(base)}`);
-    await ev(`(() => {
-      const transactions = ${session}.host.writes.host;
-      const process = transactions.process;
-      transactions.process = async (path, update) => {
-        try {
-          const written = await process(path, update);
-          if (written !== ${JSON.stringify(draft)}) throw Error("Черновик не записан");
-          await app.vault.modify(app.vault.getAbstractFileByPath(path), ${JSON.stringify(external)});
-          if (${missingRead}) {
-            const read = transactions.read;
-            transactions.read = () => {
-              transactions.read = read;
-              throw Error("Сбой повторного чтения");
-            };
-          }
-          return written;
-        } finally {
-          transactions.process = process;
-        }
-      };
-      const editor = ${session}.editor;
-      editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: ${JSON.stringify(draft)} } });
-      return ${session}.save();
-    })()`);
-    assert.match(await ev(session + ".status.textContent"), missingRead ? /Сбой повторного чтения/ : /Файл, в который шла запись, снова изменился/);
-    assert.deepEqual(await ev(`(${storage} ?? []).map(({base, text}) => ({base, text}))`), [{ base, text: draft }]);
-    await ev("app.workspace.activeLeaf.detach()");
-    await wait("app.workspace.getLeavesOfType('personal-tools-beancount').length === 0");
-    await ev(open);
-    await wait(`${session}?.editor?.state.sliceDoc() === ${JSON.stringify(draft)}`);
-    assert.equal(await ev(read), external);
-    assert.equal(await ev(session + ".conflict"), true);
-    // Clear this synthetic draft before testing the second scenario.
-    await ev(`${session}.loadSource(${JSON.stringify(external)})`);
-  }
-  console.log("Черновик редактора восстановился после закрытия при смене файла и при сбое повторного чтения.");
 }

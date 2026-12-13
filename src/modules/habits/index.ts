@@ -1,6 +1,6 @@
 import type { Dashboard, ModuleContext } from "../../core/registry";
 import { t } from "../../core/i18n";
-import { Notice, Setting } from "obsidian";
+import { Notice } from "obsidian";
 import { Habits } from "./habits";
 
 export function register({ plugin, prefs, savePrefs, dashboardPath }: ModuleContext): Dashboard {
@@ -8,14 +8,15 @@ export function register({ plugin, prefs, savePrefs, dashboardPath }: ModuleCont
   habits.register();
   return {
     openDashboard: () => habits.openDashboard(),
-    renderSettings(container) {
-      new Setting(container)
-        .setName(t($ => $.settings.calendar))
-        .setDesc(t($ => $.settings.calendarDescription))
-        .addButton(button => button.setButtonText(t($ => $.settings.openCalendar)).onClick(async () => {
+    settings: [{
+      name: t($ => $.settings.calendar),
+      desc: t($ => $.settings.calendarDescription),
+      render: setting => {
+        setting.addButton(button => button.setButtonText(t($ => $.settings.openCalendar)).onClick(async () => {
           try { await habits.openDashboard(); }
           catch { new Notice(t($ => $.settings.openCalendarFailed)); }
         }));
-    },
+      },
+    }],
   };
 }

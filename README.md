@@ -1,3 +1,5 @@
+# Personal Tools
+
 ![Personal Tools — finance and habit tracking in Obsidian](docs/assets/cover.webp)
 
 <p align="center">
@@ -10,7 +12,9 @@
 
 **Personal Tools** adds a Beancount ledger and a habit tracker to Obsidian. Use either one on its own, or put both in a note you already open every day.
 
-Your records stay in your vault as plain text. You can log purchases and check off habits offline. Updating exchange rates needs an internet connection.
+Your records stay in your vault as plain text. You can log purchases and check off habits offline.
+
+Online [exchange rates](docs/guide.md#rates) are optional. Personal Tools contacts the Bank of Russia (RUB and TRY) and Kraken (USDT/USD) only when you request rates or explicitly enable automatic refresh on that device. Automatic refresh is off by default. Providers see your IP address and rate queries (dates and currency identifiers), not your ledger or notes.
 
 ## Finance
 

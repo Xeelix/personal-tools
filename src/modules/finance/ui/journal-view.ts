@@ -1,7 +1,7 @@
 import { operationBadge } from "./appearance";
 import { dateFormat, reconciliationLabel, tf } from "../locale";
-import { Notice, setIcon } from "obsidian";
-import { renderAccountChoice } from "./account-choice";
+import { Notice } from "obsidian";
+import { action, icon, renderAccountChoices, renderPeriod } from "./journal-filters";
 import { availableOn } from "../domain/book";
 import type { AccountInfo, BookSnapshot, CashFlowEstimate, HistoryCursor, HistoryFeedEntry, HistoryFilter } from "../domain/book-snapshot";
 import { historyAmount, historyKinds } from "../domain/history";
@@ -9,7 +9,6 @@ import type { Finance } from "../finance";
 import type { LoadedBook } from "../finance";
 import { formatCashFlowValue, formatEstimate } from "../domain/market-prices";
 import type { Rates } from "../domain/rates";
-import { periodStart, quickReportRange, type QuickPeriod } from "../domain/report-period";
 
 const pageSize = 50;
 const filterKeys = ["account", "category", "kind"] as const;
@@ -36,18 +35,6 @@ function dateRange(from?: string, through?: string) {
   return "";
 }
 
-function icon(parent: HTMLElement, name: string) {
-  setIcon(parent.createSpan({ cls: "finance-history-icon", attr: { "aria-hidden": "true" } }), name);
-}
-
-function action(parent: HTMLElement, label: string, iconName?: string, ariaLabel = label) {
-  const button = parent.createEl("button", { type: "button", cls: "finance-control finance-history-action finance-silent-label",
-    attr: ariaLabel !== label ? { "aria-label": ariaLabel } : undefined });
-  button.createSpan({ text: label });
-  if (iconName) icon(button, iconName);
-  return button;
-}
-
 export class JournalView {
   private filter: HistoryFilter = {};
   private showSummary = false;
@@ -59,11 +46,12 @@ export class JournalView {
   private version?: LoadedBook;
   private section?: HTMLElement;
   private sync?: () => void;
-  private searchTimer?: number;
+  private cancelSearch?: () => void;
 
 
   release() {
-    window.clearTimeout(this.searchTimer);
+    this.cancelSearch?.();
+    this.cancelSearch = undefined;
     this.section = undefined;
     this.version = undefined;
     this.sync = undefined;
@@ -90,7 +78,7 @@ export class JournalView {
   }
 
   private apply(filter: HistoryFilter, target?: HistoryTarget) {
-    window.clearTimeout(this.searchTimer);
+    this.cancelSearch?.();
     this.filter = filter;
     this.cursors = [undefined];
     this.expanded = undefined;
@@ -99,7 +87,7 @@ export class JournalView {
   }
 
   render(root: HTMLElement, loaded: LoadedBook, plugin: Finance, today: string) {
-    window.clearTimeout(this.searchTimer);
+    this.cancelSearch?.();
     const previous = this.section?.parentElement === root ? this.section : undefined;
     const active = root.ownerDocument.activeElement;
     const rowId = active?.closest<HTMLElement>(".finance-history-entry")?.dataset.historyId;
@@ -107,8 +95,8 @@ export class JournalView {
       ? focusSelectors.find(selector => active.matches(selector))
         ?? (rowId ? '[data-history-id="' + rowId + '"] .finance-history-entry-toggle' : undefined)
       : undefined;
-    const selection = focus === ".finance-history-search" && active instanceof HTMLInputElement
-      ? { start: active.selectionStart, end: active.selectionEnd, direction: active.selectionDirection } : undefined;
+    const previousSearch = previous?.querySelector<HTMLInputElement>("input.finance-history-search:focus");
+    const selection = previousSearch && { start: previousSearch.selectionStart, end: previousSearch.selectionEnd, direction: previousSearch.selectionDirection };
     const previousDates = Array.from(previous?.querySelectorAll<HTMLInputElement>(".finance-history-fields input[type=date]") ?? [],
       field => field.value);
     const pickerSearch = previous?.querySelector<HTMLInputElement>(".finance-history-panel .finance-picker-bar input")?.value;
@@ -204,7 +192,7 @@ export class JournalView {
         const field = panel.querySelector<HTMLInputElement>(".finance-picker-bar input");
         if (restore && field && pickerSearch) {
           field.value = pickerSearch;
-          field.dispatchEvent(new Event("input"));
+          field.trigger("input");
         }
       }
     };
@@ -254,15 +242,19 @@ export class JournalView {
     };
     const queueSearch = () => {
       this.searchText = search.value;
-      window.clearTimeout(this.searchTimer);
+      this.cancelSearch?.();
       if (!this.searchText.trim()) syncSearch();
-      else this.searchTimer = window.setTimeout(syncSearch, 180);
+      else {
+        const win = search.win;
+        const timer = win.setTimeout(syncSearch, 180);
+        this.cancelSearch = () => { win.clearTimeout(timer); this.cancelSearch = undefined; };
+      }
     };
-    search.oninput = event => { if (!(event as InputEvent).isComposing) queueSearch(); };
+    search.oninput = event => { if (!event.isComposing) queueSearch(); };
     let composing = false;
     search.addEventListener("compositionstart", () => {
       composing = true;
-      window.clearTimeout(this.searchTimer);
+      this.cancelSearch?.();
     });
     search.addEventListener("compositionend", () => {
       composing = false;
@@ -271,7 +263,7 @@ export class JournalView {
     form.onsubmit = event => {
       event.preventDefault();
       if (composing) return;
-      window.clearTimeout(this.searchTimer);
+      this.cancelSearch?.();
       syncSearch();
     };
 
@@ -476,50 +468,6 @@ function renderCashFlow(summary: HTMLElement, filter: HistoryFilter,
   };
   metric(tf($ => $.labels.expenses), flow.expenses, "expenses");
   metric(tf($ => $.labels.income), flow.income, "income");
-}
-
-function renderPeriod(panel: HTMLElement, filter: HistoryFilter, today: string, commit: (filter: HistoryFilter, showPeriodSummary?: boolean) => void, close: () => void, draft: string[]) {
-  const form = panel.createEl("form", { cls: "finance-history-fields" });
-  const field = (text: string, value?: string) => {
-    const label = form.createEl("label", { text });
-    const input = label.createEl("input", { type: "date" });
-    input.value = value ?? "";
-    return input;
-  };
-  const from = field(tf($ => $.history.fromDate), draft[0] ?? filter.from);
-  const through = field(tf($ => $.history.throughDateInclusive), draft[1] ?? filter.through);
-  const sync = () => {
-    through.min = from.value;
-    from.max = through.value;
-  };
-  form.oninput = sync;
-  sync();
-  form.createEl("button", { text: tf($ => $.actions.apply), type: "submit", cls: "finance-control finance-control-apply" });
-  action(form, tf($ => $.actions.cancel)).onclick = close;
-  form.onsubmit = event => {
-    event.preventDefault();
-    commit({ ...filter, from: from.value || undefined, through: through.value || undefined }, Boolean(from.value || through.value));
-  };
-  const presets = panel.createDiv({ cls: "finance-history-controls" });
-  const quick: [QuickPeriod, string][] = [["today", tf($ => $.history.today)], ["yesterday", tf($ => $.history.yesterday)],
-    ["twoDays", tf($ => $.history.last2Days)], ["sevenDays", tf($ => $.history.last7Days)]];
-  for (const [key, text] of quick)
-    presets.createEl("button", { text, type: "button", cls: "finance-control" }).onclick = () =>
-      commit({ ...filter, ...quickReportRange(today, key) });
-  presets.createEl("button", { text: tf($ => $.history.thisWeek), type: "button", cls: "finance-control" }).onclick = () =>
-    commit({ ...filter, from: periodStart(today, "week"), through: today });
-  presets.createEl("button", { text: tf($ => $.history.thisMonth), type: "button", cls: "finance-control" }).onclick = () =>
-    commit({ ...filter, from: periodStart(today, "month"), through: today });
-  presets.createEl("button", { text: tf($ => $.history.allTime), type: "button", cls: "finance-control" }).onclick = () =>
-    commit({ ...filter, from: undefined, through: undefined });
-}
-
-function renderAccountChoices(panel: HTMLElement, key: "account" | "category", accounts: AccountInfo[], current: string | undefined,
-  commit: (name?: string) => void, close: () => void, focus: boolean) {
-  const title = key === "account" ? tf($ => $.history.searchAccounts) : tf($ => $.history.searchCategories);
-  renderAccountChoice(panel, accounts, title, item => commit(item.account), close, current, focus);
-  if (current) panel.createEl("button", { cls: "finance-control", type: "button",
-    text: key === "account" ? tf($ => $.history.allAccounts) : tf($ => $.history.allCategories) }).onclick = () => commit();
 }
 
 function renderDay(results: HTMLElement, date: string, today: string, prefix: string) {

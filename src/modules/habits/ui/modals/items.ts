@@ -70,9 +70,11 @@ export class ItemsModal extends Modal {
       this.close();
       void onSubmit(items);
     };
-    // Enter confirms text composition in an IME; it must not submit this dialog.
+    // WebKit can dispatch compositionend just before the confirming Enter.
+    let compositionEnd = -Infinity;
+    input.addEventListener("compositionend", event => { compositionEnd = event.timeStamp; });
     input.addEventListener("keydown", (e: KeyboardEvent) => {
-      if (e.key !== "Enter" || e.isComposing || (e as unknown as { keyCode: number }).keyCode === 229) return;
+      if (e.key !== "Enter" || e.isComposing || e.timeStamp - compositionEnd < 30) return;
       e.preventDefault();
       if (input.value.trim()) add(); else submit();
     });

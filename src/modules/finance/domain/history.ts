@@ -1,4 +1,5 @@
-import { parse, type AmountValue, type CellValue, type DirectiveJson } from "@rustledger/wasm";
+import type { AmountValue, CellValue } from "@rustledger/wasm";
+import { withSource } from "./ledger-source";
 import { formatUnits } from "./market-prices";
 import { fxUnits } from "./rates";
 import { openingAccounts, reconciliationReasons } from "./book";
@@ -108,7 +109,7 @@ export type HistoryColors = Partial<Record<AccentKind, Accent>>;
 export function readHistoryColors(source: string): HistoryColors {
   const colors: HistoryColors = {};
   if (!source.includes('"finance-color"')) return colors;
-  const directives: DirectiveJson[] = parse(source).ledger?.directives ?? [];
+  const directives = withSource(source, parsed => parsed.getDirectives());
   for (const directive of directives) {
     if (directive.type !== "custom" || directive.custom_type !== "finance-color" || directive.values?.length !== 4) continue;
     const [scope, operation, light, dark] = directive.values.map(value => value.type === "string" ? value.value : "");

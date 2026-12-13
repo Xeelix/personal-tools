@@ -1,7 +1,9 @@
 import { openDashboardNote } from "../../core/navigation";
+import { registerBlocks } from "../../core/markdown-blocks";
 import { Menu, Notice } from "obsidian";
 import type { Modal, Plugin } from "obsidian";
-import { DASHBOARD_TEMPLATE, PRESET_COLORS, UNIT_HOURS, WD_ORDER } from "./domain/constants";
+import { DASHBOARD_TEMPLATE, UNIT_HOURS, WD_ORDER } from "./domain/constants";
+import { ColorMenu } from "./ui/color-menu";
 import { th, unitLabel } from "./locale";
 import { fmDel, fmGet, fmSet, normalizeUnit } from "./domain/frontmatter";
 import { addDays, fmt, monthKey } from "./domain/dates";
@@ -31,7 +33,7 @@ export class Habits {
   private modals = new Set<Modal>();
   private routines = new Map<string, RoutineInfo[]>();
   private menu?: Menu;
-  private closeColor?: () => void;
+  private readonly colors = new ColorMenu();
   private settingsQueue = Promise.resolve();
 
   constructor(private plugin: Plugin, saved: unknown, private save: (prefs: Prefs) => Promise<void>, private customPath: () => string) {
@@ -48,16 +50,14 @@ export class Habits {
     plugin.register(() => {
       this.lifetime.abort();
       this.menu?.hide();
-      this.closeColor?.();
+      this.colors.close?.();
       for (const modal of this.modals) modal.close();
       this.modals.clear();
       this.listeners.clear();
       this.routines.clear();
       this.storage.clear();
     });
-    plugin.registerMarkdownCodeBlockProcessor("habit", (source, el, ctx) => {
-      if (this.active) ctx.addChild(new HabitView(this, el, source));
-    });
+    registerBlocks(plugin, "habit", (el, source) => new HabitView(this, el, source));
     plugin.addCommand({ id: "habits-open", name: th($ => $.commands.openDashboard), callback: () => this.openDashboard() });
     plugin.addCommand({ id: "habits-create", name: th($ => $.commands.createHabit), callback: () => this.run(() => this.newHabit()) });
     plugin.addCommand({ id: "habits-record", name: th($ => $.commands.recordHabits), callback: () => this.openRecorder() });
@@ -369,35 +369,7 @@ export class Habits {
       });
       this.refresh();
     });
-    const doc = (evt.target as Node | null)?.ownerDocument || activeDocument;
-    const win = doc.defaultView;
-    if (!win) return;
-    this.closeColor?.();
-    const pop = doc.body.createDiv({ cls: "hg-pop" });
-    const close = () => {
-      pop.remove(); doc.removeEventListener("mousedown", outside, true); doc.removeEventListener("keydown", key, true);
-      if (this.closeColor === close) this.closeColor = undefined;
-    };
-    const outside = (e: MouseEvent) => { if (!pop.contains(e.target as Node)) close(); };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
-    this.closeColor = close;
-    doc.addEventListener("mousedown", outside, true);
-    doc.addEventListener("keydown", key, true);
-    const cur = asString(fmGet(card.fm, "color")).toLowerCase();
-    for (const [label, color] of [["default", ""], ...PRESET_COLORS] as const) {
-      const on = cur === color;
-      const row = pop.createEl("button", { cls: "hg-pop-row" + (on ? " is-on" : ""), attr: { "aria-pressed": String(on) } });
-      row.createSpan({ cls: "hg-pop-sw" }).style.background = color || "var(--interactive-accent)";
-      row.createSpan({ cls: "hg-pop-name", text: th($ => $.colors[label]) });
-      if (on) row.createSpan({ cls: "hg-pop-check", text: "✓" });
-      row.addEventListener("click", () => { close(); void apply(color); });
-    }
-    const label = pop.createEl("label", { cls: "hg-pop-row", text: th($ => $.colors.custom) });
-    const input = label.createEl("input", { type: "color", attr: { "aria-label": th($ => $.colors.custom) } });
-    if (/^#[a-f0-9]{6}$/i.test(cur)) input.value = cur;
-    input.addEventListener("change", () => { const color = input.value; close(); void apply(color); });
-    pop.style.left = `${Math.max(8, Math.min(evt.clientX || 80, win.innerWidth - pop.offsetWidth - 8))}px`;
-    pop.style.top = `${Math.max(8, Math.min((evt.clientY || 80) + 8, win.innerHeight - pop.offsetHeight - 8))}px`;
+    this.colors.open(evt, asString(fmGet(card.fm, "color")).toLowerCase(), apply);
   }
 
   openGoals(h: Habit, year: number) {

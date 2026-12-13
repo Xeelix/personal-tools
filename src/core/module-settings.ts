@@ -1,10 +1,10 @@
 import { defaultPaths } from "./paths";
 import { t } from "./i18n";
 import { moduleIds, type ModuleId } from "./registry";
+import { isRecord as isData } from "./values";
 
 type Data = Record<string, unknown>;
 type Storage = { loadData(): Promise<unknown>; saveData(data: unknown): Promise<void> };
-const isData = (value: unknown): value is Data => value !== null && typeof value === "object" && !Array.isArray(value);
 const record = (value: unknown): Data => isData(value) ? value : {};
 const version = 1;
 export type DashboardId = ModuleId | "home";

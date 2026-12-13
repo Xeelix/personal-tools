@@ -14,13 +14,14 @@ export type FinanceFormOptions = {
   title?: string;
   context?: string;
   submit: string;
-  render: (fields: HTMLElement, setForm: (options: FinanceFormOptions) => void) => void;
+  render: (fields: HTMLElement, setForm: (options: FinanceFormOptions) => void, signal: AbortSignal) => void;
   save: () => Promise<void | FinanceFormOptions>;
   saved?: () => void;
 };
 
 export class FinanceFormModal extends Modal {
   private saving = false;
+  private lifetime?: AbortController;
 
   constructor(app: App, private readonly heading: string, private readonly options: FinanceFormOptions,
     private readonly restoreFocus?: () => void) {
@@ -37,18 +38,26 @@ export class FinanceFormModal extends Modal {
     if (!this.saving) super.close();
   }
 
+  dispose() {
+    super.close();
+  }
+
   onClose() {
+    this.lifetime?.abort();
     this.contentEl.empty();
     this.restoreFocus?.();
   }
 
   private render(options: FinanceFormOptions) {
+    this.lifetime?.abort();
+    this.lifetime = new AbortController();
+    const { signal } = this.lifetime;
     this.setTitle(options.title ?? this.heading);
     this.contentEl.empty();
     if (options.context) this.contentEl.createEl("p", { cls: "finance-form-context", text: options.context });
     const form = this.contentEl.createEl("form", { cls: "finance-data-form" });
     const fields = form.createDiv("finance-form-fields");
-    options.render(fields, next => this.render(next));
+    options.render(fields, next => this.render(next), signal);
     const error = form.createDiv({ cls: "finance-form-error", attr: { role: "alert" } });
     const actions = form.createDiv("finance-form-actions");
     const cancel = actions.createEl("button", { text: tf($ => $.actions.cancel), attr: { type: "button" } });
@@ -71,8 +80,10 @@ export class FinanceFormModal extends Modal {
       submit.setText(tf($ => $.actions.saving));
       try {
         const next = await options.save();
+        if (signal.aborted) return;
         if (next) { this.render(next); return; }
       } catch (failure) {
+        if (signal.aborted) return;
         for (const control of controls) control.disabled = false;
         form.removeAttribute("aria-busy");
         submit.setText(options.submit);

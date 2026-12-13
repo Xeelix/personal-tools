@@ -109,6 +109,7 @@ export async function verifyModules(ev, wait, today, locale, movePointer) {
   await ev(`${habits}.callback()`);
   const main = `[...document.querySelectorAll('.workspace-leaf.mod-active .hg-maintop')].find(el => el.getClientRects().length)?.parentElement`;
   const picker = `(${main})?.querySelector('.hg-pick-date')`;
+  await wait(`(${main})?.querySelector('.hg-day-content[data-date="${today}"] .hg-tbtn.is-on')`);
   await wait(picker);
   assert.match(await ev(`${picker}.textContent`), /\d{2}\.\d{2}/);
   assert.equal(await ev(`document.querySelectorAll('.hg-todaypager').length`), 0);
@@ -160,6 +161,8 @@ export async function verifyModules(ev, wait, today, locale, movePointer) {
   const options = async () => {
     await ev(`(async () => { await app.setting.open(); await ${tab}; })()`);
     await wait(`${status}?.isConnected`);
+    assert.equal(await ev(`${panel}.querySelectorAll('.personal-tools-module-status').length`), 1);
+    assert.equal(await ev(`${status}.matches('[data-module-id="habits"] .setting-item-info [role="status"]')`), true);
   };
   const reload = () => ev(`(async () => { app.setting.close(); await app.plugins.disablePlugin('personal-tools'); await app.plugins.enablePlugin('personal-tools'); })()`);
   await options();
@@ -176,6 +179,10 @@ export async function verifyModules(ev, wait, today, locale, movePointer) {
   await ev(`${toggle("habits")}.click()`);
   await stored("habits", false);
   await wait(`${status}.textContent.includes(${JSON.stringify(locale === "ru" ? "перезапустить" : "restart")})`);
+  const pending = await ev(`${status}.textContent`);
+  await ev('app.setting.close()');
+  await options();
+  assert.equal(await ev(`${status}.textContent`), pending);
   await wait(state(true, true));
   await reload();
   await wait(state(true, false));

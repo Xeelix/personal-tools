@@ -60,6 +60,7 @@
 .finance-tab-icon {
   display: inline-flex;
   flex: 0 0 auto;
+
   --icon-size: var(--icon-s);
 }
 
@@ -76,7 +77,10 @@
   cursor: pointer;
   list-style: none;
 }
-.finance-display-currency > summary::-webkit-details-marker { display: none; }
+
+.finance-display-currency > summary::-webkit-details-marker {
+  display: none;
+}
 
 .finance-currency-picker {
   position: absolute;
@@ -124,10 +128,6 @@
   overflow-wrap: anywhere;
 }
 
-.finance-home-total .finance-unit {
-  margin: 0;
-}
-
 .finance-home-rate-note {
   margin-block-start: var(--size-2-2);
   color: var(--text-muted);
@@ -142,17 +142,13 @@
   list-style: none;
 }
 
-.finance-accounts > li {
-  border-block-start: var(--border-width) solid var(--background-modifier-border);
-}
-
 .finance-dashboard button.finance-home-expense {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) fit-content(45%);
   grid-template-areas: "badge title amount" "badge meta amount";
   align-content: center;
   text-align: start;
-  column-gap: var(--finance-space-2);
+  gap: 0 var(--finance-space-2);
   inline-size: 100%;
   min-block-size: var(--finance-hit);
   block-size: auto;
@@ -190,6 +186,7 @@
 }
 
 .finance-accounts > li {
+  border-block-start: var(--border-width) solid var(--background-modifier-border);
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -215,10 +212,16 @@
   outline-offset: 2px;
 }
 
-.is-mobile .finance-dashboard :is(
-  button.finance-tab, button.finance-quick-expense, button.finance-quiet,
-  button.finance-account-link, .finance-display-currency summary, .finance-book-tools summary
-) {
+.is-mobile
+  .finance-dashboard
+  :is(
+    button.finance-tab,
+    button.finance-quick-expense,
+    button.finance-quiet,
+    button.finance-account-link,
+    .finance-display-currency summary,
+    .finance-book-tools summary
+  ) {
   min-block-size: 48px;
   block-size: auto;
 }
@@ -251,6 +254,10 @@
   color: var(--text-muted);
   font-size: var(--font-ui-small);
   font-weight: var(--font-normal);
+}
+
+.finance-home-total .finance-unit {
+  margin: 0;
 }
 
 .finance-form .setting-item {

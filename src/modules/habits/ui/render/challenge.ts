@@ -3,6 +3,7 @@ import { dateParts, monthName, dateLabel, dayName, th } from "../../locale";
 import { addDays, fmt, toDate, weekStartOf } from "../../domain/dates";
 import { computeStats, freqOfWeek, isSchedDay, weekCounts } from "../../domain/stats";
 import { addMoreButton, enableHorizontalScroll, makeColorDot, stopEditorGrab } from "../controls";
+import { layoutCalendar } from "./dateFocus";
 import { renderWeekTop } from "./weekTop";
 
 export function renderChallenge(parent: HTMLElement, name: string, set: Set<string>, opts: CardOpts): HTMLElement {
@@ -120,10 +121,6 @@ export function renderChallenge(parent: HTMLElement, name: string, set: Set<stri
   }
   enableHorizontalScroll(scroll);
   stopEditorGrab(scroll);
-  window.requestAnimationFrame(() => {
-    scroll.classList.toggle("is-overflow", scroll.scrollWidth > scroll.clientWidth + 1);
-    const t = scroll.querySelector(".is-today");
-    scroll.scrollLeft = t?.instanceOf(HTMLElement) && t.parentElement ? t.parentElement.offsetLeft - scroll.clientWidth + 40 : 0;
-  });
+  layoutCalendar(scroll, "today");
   return card;
 }

@@ -38,10 +38,18 @@ Set the account type to investment. Record deposits and withdrawals, then update
 
 ## Rates
 
-Each currency shows the rate per USD used for net worth. Expand it to compare the book and device cache. Refreshing the cache uses the network; automatic refresh is a per-device setting. Expand past monthly averages to review missing entries. Fetching a preview does not write anything; confirm the proposed lines to save them. Keep manual daily prices above the monthly averages section.
+Each currency shows the rate per USD used for net worth. Expand it to compare the book and device cache. You can use the book offline.
+
+- Select **Check** for a one-time online refresh. This does not enable automatic updates.
+- For automatic refresh, open **Exchange rates → Cache settings → Update automatically on this device**. It is off by default. Turn it off there to stop background requests.
+- To fill missing monthly averages, request a preview separately. Only confirmation writes the proposed lines to the book. Keep manual daily prices above the monthly averages section.
+
+These requests use the Bank of Russia (`www.cbr.ru`, RUB and TRY) and Kraken (`api.kraken.com`, USDT/USD). Providers can see your IP address, requested dates or ranges and currency identifiers. Personal Tools does not send account names, balances, transactions or notes.
 
 ## Files
 
 The book lives in `personal-tools/finance/`. `main.beancount.md` includes `accounts.beancount.md`, `journal.beancount.md`, `prices.beancount.md` and `categories.beancount.md` using relative paths such as `include "journal.beancount.md"`. Incomplete books block writes. Use plain Beancount without frontmatter or fenced code.
 
-Open an active book file to edit it. The editor checks and saves after a pause. After an interrupted save, reopen the form and check whether the journal already contains the entry before retrying. Drafts are local. For competing edits, [compare both copies](recovery.md) before recording anything else.
+Open an active book file to edit it. The editor checks and saves valid changes after a pause. Closing the tab triggers an immediate save attempt without blocking the tab from closing. If the editor cannot save or confirm the write, it shows a notice. Unsaved text is not kept or copied automatically; reopening reads the file. Before quitting Obsidian, wait for the editor to show **Saved**. If the file changed elsewhere, the editor does not overwrite it; before closing, use **Copy text and reload** to copy your text and open the current version of the file.
+
+Transaction forms still keep local drafts. After an interrupted transaction save, reopen the form and check whether the entry already exists before retrying. For competing edits, [compare both copies](recovery.md) before recording anything else.

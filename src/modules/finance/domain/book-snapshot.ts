@@ -1,43 +1,12 @@
 import type { Appearance } from "./appearance";
 import { tf } from "../locale";
-import { Ledger, ParsedLedger, validateWithHost, type ValidationResult, type AmountValue, type CellValue, type EditorRange, type QueryResult } from "@rustledger/wasm";
-import { bookPaths, directoryRoots, bookPathsList, type ActiveBookPaths, type Book } from "./book";
+import { Ledger, ParsedLedger, type AmountValue, type CellValue, type EditorRange, type QueryResult } from "@rustledger/wasm";
+import { bookPaths, directoryRoots, type Book } from "./book";
+import { openBook } from "./ledger-source";
 import { projectHistoryPostings, readHistoryColors, summarizeHistory, type HistoryColors, type HistoryKind, type HistorySummary } from "./history";
 import { findLastReconciliation, type LastReconciliation } from "./last-reconciliation";
 import { decimalRatio, monthlyPrices, type Rates, type Ratio } from "./rates";
 import { exchangeMarketPrice, exchangeMonthlyPrice, marketPrices, monthlyMarkets, selectPrice, withoutMonthlyPrices, type CurrentPrice, type Price } from "./market-prices";
-
-function missingInclude(main: string, selected: ActiveBookPaths) {
-  const { main: root } = selected;
-  const required = bookPathsList(selected).slice(1);
-  const seen = new Set<string>();
-  // Empty children make these reads direct dependencies of main. The full
-  // book below still handles validation, booking, prices and source locations.
-  const result: ValidationResult = validateWithHost({
-    readFile(path: string) {
-      if (path === root) return main;
-      if (!required.includes(path)) return null;
-      seen.add(path);
-      return "";
-    },
-  }, root);
-  const missing = required.find(path =>
-    !seen.has(path) || result.errors.some(error => error.code === "E0004" && error.file === path));
-  return missing;
-}
-
-export function openBook(files: Book) {
-  const selected = bookPaths(files);
-  const missing = missingInclude(files[selected.main], selected);
-  if (missing) throw Error(tf($ => $.book.requiredInclude, {
-    path: missing.slice(selected.main.lastIndexOf("/") + 1),
-  }));
-  return Ledger.fromFiles(files, selected.main);
-}
-
-export function assertValid(ledger: Ledger) {
-  if (!ledger.isValid()) throw Error(ledger.getErrors().map(error => error.message).join("\n"));
-}
 
 export function validDate(date: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date))
@@ -63,8 +32,8 @@ function literal(text: string) {
 // BQL preserves backslashes in string literals. Hex escapes keep text
 // literal in the regex as well as inside the surrounding BQL string.
 function searchLiteral(text: string) {
-  return literal(text.toLowerCase().replace(/[\\.^$|?*+()[\]{}"\x00-\x1f]/g,
-    char => "\\x" + char.charCodeAt(0).toString(16).padStart(2, "0")));
+  return literal(Array.from(text.toLowerCase(), char => char.charCodeAt(0) < 32 || /[\\.^$|?*+()[\]{}"]/.test(char)
+    ? "\\x" + char.charCodeAt(0).toString(16).padStart(2, "0") : char).join(""));
 }
 
 function query(ledger: Ledger, sql: string): QueryResult {
@@ -571,10 +540,11 @@ export class BookSnapshot {
     const { rows } = query(this.ledger, `SELECT id, date, filename, MIN(lineno)
       WHERE date >= ${from} AND date <= ${through} AND account ~ '^Expenses:' AND number > 0
       GROUP BY id, date, filename ORDER BY date DESC, filename ASC, MIN(lineno) DESC, id DESC LIMIT 5`);
-    const ids = rows.map(([id]) => id);
+    const ids = rows.map(([id]) => {
+      if (typeof id !== "number" || !Number.isSafeInteger(id)) throw Error(tf($ => $.book.query.invalidTransactionLocation));
+      return id;
+    });
     if (!ids.length) return setCached(this.expenseCache, key, []);
-    if (ids.some(id => typeof id !== "number" || !Number.isSafeInteger(id)))
-      throw Error(tf($ => $.book.query.invalidTransactionLocation));
     const entries = query(this.ledger, `SELECT id, filename, lineno, date, flag, payee, narration FROM #entries
       WHERE id IN (${ids.join(", ")}) ORDER BY date DESC, filename ASC, lineno DESC, id DESC`).rows;
     return setCached(this.expenseCache, key, this.historyEntries(entries));
@@ -587,8 +557,13 @@ export class BookSnapshot {
     const { rows } = query(this.ledger, `SELECT YEAR(date), MONTH(date)
       WHERE date <= ${dateLiteral(through)} AND account ~ '^(${roots}):'
       GROUP BY YEAR(date), MONTH(date) ORDER BY YEAR(date) DESC, MONTH(date) DESC`);
-    const months = rows.map(([year, month]) =>
-      String(year).padStart(4, "0") + "-" + String(month).padStart(2, "0"));
+    const months = rows.map(([year, month]) => {
+      if ((typeof year !== "number" && typeof year !== "string") || (typeof month !== "number" && typeof month !== "string"))
+        throw Error(tf($ => $.validation.invalidDate));
+      const key = String(year).padStart(4, "0") + "-" + String(month).padStart(2, "0");
+      dateLiteral(key + "-01");
+      return key;
+    });
     return setCached(this.accountMonthsCache, through, months);
   }
 
