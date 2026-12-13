@@ -148,7 +148,7 @@ export async function verifyOperations(ev, wait, pressKey) {
   await choose("source", "Cash");
   await choose("target", "Food");
   await set("amount", "35");
-  await click(field("comment"));
+  assert.equal(await ev(query(field("narration")) + ".checkVisibility()"), true);
   await set("narration", "Покупка из тестовой формы");
   const journal = await save();
   const purchase = String(journal).split("\n").findIndex(line => line.includes('"Покупка из тестовой формы"'));
@@ -193,7 +193,7 @@ export async function verifyOperations(ev, wait, pressKey) {
   await choose("source", "Cash");
   await choose("target", "Food");
   await set("amount", "10");
-  await click(field("comment"));
+  assert.equal(await ev(query(field("narration")) + ".checkVisibility()"), true);
   await set("narration", "Покупка до замены по Sync");
   assert.match(await save(), /Покупка до замены по Sync/);
   const replacement = reconciled + '\n2025-01-02 * "Покупка с другого устройства"\n' +

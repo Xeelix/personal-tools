@@ -103,6 +103,7 @@ export class OperationInput extends Modal {
 
   onOpen() {
     this.displayed = true;
+    this.containerEl.addClass("finance-entry-container");
     this.modalEl.addClass("finance-operation-modal");
     this.setTitle(tf($ => $.entry.newTransaction));
     labelFinanceDialog(this);
@@ -383,6 +384,7 @@ export class OperationInput extends Modal {
     const previousList = this.contentEl.querySelector<HTMLElement>(".finance-input-overview");
     const previousEditor = this.contentEl.querySelector<HTMLElement>(".finance-input-editor");
     if (previousList?.offsetWidth) this.listScrollTop = previousList.scrollTop;
+    this.modalEl.toggleClass("is-finance-expense", this.state.kind === "draft" && this.rows.length === 1 && this.rows[0].entry.kind === "Расход");
     this.modalEl.toggleClass("is-finance-batch", this.state.kind === "draft" && this.rows.length > 1);
     this.contentEl.empty();
     const body = this.contentEl.createDiv({ cls: "finance-input-body" });
@@ -409,7 +411,8 @@ export class OperationInput extends Modal {
     body.createDiv({ cls: "finance-draft-warning finance-input-error", text: this.draftWarning ?? "", attr: { role: "status" } });
     const batch = this.rows.length > 1;
     const row = this.rows[this.active];
-    this.setTitle(batch ? tf($ => $.entry.enterTransactions) : row.entry.kind === "Сверка" ? operationLabel(row.entry) : tf($ => $.entry.newTransaction));
+    this.setTitle(batch ? tf($ => $.entry.enterTransactions) : row.entry.kind === "Сверка" ? operationLabel(row.entry) :
+      tf($ => row.entry.kind === "Расход" ? $.entry.newExpense : $.entry.newTransaction));
     const workspace = body.createDiv({ cls: batch ? "finance-input-workspace" : "" });
     const editorId = `finance-input-edit-${row.entry.id}`;
     body.toggleClass("has-batch", batch);
@@ -715,8 +718,9 @@ export class OperationInput extends Modal {
 
     switch (entry.kind) {
       case "Расход":
-        account(area, "source", tf($ => $.entry.fromAccount));
+        if (this.rows.length === 1) input("narration", area, tf($ => $.entry.comment));
         money(area);
+        account(area, "source", tf($ => $.entry.fromAccount));
         account(area, "target", tf($ => $.history.category), true);
         break;
       case "Доход":
@@ -783,26 +787,28 @@ export class OperationInput extends Modal {
         this.render("date");
       }
     };
-    const commentId = `finance-input-comment-${entry.id}`;
-    const reveal = extra.createEl("button", {
-      cls: "finance-input-link",
-      attr: { type: "button", "aria-controls": commentId, "data-focus": "comment" },
-    });
-    const commentField = extra.createDiv({ cls: "finance-input-comment", attr: { id: commentId } });
-    const narration = input("narration", commentField, tf($ => $.entry.comment));
-    const showComment = (expanded: boolean) => {
-      reveal.setAttribute("aria-expanded", String(expanded));
-      reveal.setText(expanded ? tf($ => $.entry.hideComment) : tf($ => $.entry.addComment));
-      commentField.hidden = !expanded;
-    };
-    const override = this.openComments.get(entry.id);
-    showComment(error?.field === "narration" || (override ?? Boolean(entry.narration)));
-    reveal.onclick = () => {
-      const expanded = Boolean(commentField.hidden);
-      this.openComments.set(entry.id, expanded);
-      showComment(expanded);
-      if (expanded) narration.focus();
-    };
+    if (entry.kind !== "Расход" || this.rows.length > 1) {
+      const commentId = `finance-input-comment-${entry.id}`;
+      const reveal = extra.createEl("button", {
+        cls: "finance-input-link",
+        attr: { type: "button", "aria-controls": commentId, "data-focus": "comment" },
+      });
+      const commentField = extra.createDiv({ cls: "finance-input-comment", attr: { id: commentId } });
+      const narration = input("narration", commentField, tf($ => $.entry.comment));
+      const showComment = (expanded: boolean) => {
+        reveal.setAttribute("aria-expanded", String(expanded));
+        reveal.setText(expanded ? tf($ => $.entry.hideComment) : tf($ => $.entry.addComment));
+        commentField.hidden = !expanded;
+      };
+      const override = this.openComments.get(entry.id);
+      showComment(error?.field === "narration" || (override ?? Boolean(entry.narration)));
+      reveal.onclick = () => {
+        const expanded = Boolean(commentField.hidden);
+        this.openComments.set(entry.id, expanded);
+        showComment(expanded);
+        if (expanded) narration.focus();
+      };
+    }
     if (error && !error.field)
       area.createDiv({ text: error.message, cls: "finance-input-error finance-input-field-error", attr: { role: "alert" } });
     const actions = area.createDiv({ cls: "finance-input-row-actions" });

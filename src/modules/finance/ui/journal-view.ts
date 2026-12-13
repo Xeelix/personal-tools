@@ -126,69 +126,60 @@ export class JournalView {
     const controls = form.createDiv({ cls: "finance-history-controls" });
     const panelId = "finance-history-panel-" + ++journalId;
     const filterButtons = new Map<FilterPanel, HTMLButtonElement>();
-    const panel = section.createDiv({ cls: "finance-popup finance-history-panel", attr: { id: panelId } });
+    const drawer = section.createDiv({ cls: "finance-history-panel", attr: { id: panelId, role: "group", "aria-label": tf($ => $.history.transactionFilters) } });
+    const choices = drawer.createDiv("finance-history-filters");
+    const panel = drawer.createDiv({ cls: "finance-history-options", attr: { id: panelId + "-choices" } });
     const selected = section.createDiv({ cls: "finance-history-selection" });
     const summary = section.createDiv({ cls: "finance-history-summary", attr: { id: panelId + "-summary", "aria-live": "polite" } });
-    const summaryActions = section.createDiv({ cls: "finance-history-summary-actions" });
     const resultStatus = section.createDiv({ cls: "finance-history-status", attr: { role: "status", "aria-live": "polite" } });
     const results = section.createDiv({ cls: "finance-history-results" });
     const paintPanel = (focusPanel = false, restore = false) => {
       panel.empty();
-      panel.hidden = !this.panel;
       const key = this.panel;
-      const group = key === "period" ? "period" : "filters";
-      for (const [name, button] of filterButtons) button.setAttribute("aria-expanded", String(!!key && name === group));
+      drawer.hidden = !key;
+      for (const [name, button] of filterButtons)
+        button.setAttribute("aria-expanded", String(name === "filters" ? !!key : key === name));
       if (!key) return;
       const close = () => {
         this.panel = undefined;
         paintPanel();
-        filterButtons.get(group)?.focus({ preventScroll: true });
+        filters.focus({ preventScroll: true });
       };
       const back = () => {
         this.panel = "filters";
         paintPanel();
-        panel.querySelector<HTMLButtonElement>(`[data-history-filter="${key}"]`)?.focus({ preventScroll: true });
+        filterButtons.get(key)?.focus({ preventScroll: true });
       };
-      panel.onkeydown = event => {
+      drawer.onkeydown = event => {
         if (event.key !== "Escape" || event.isComposing) return;
         event.preventDefault();
         event.stopPropagation();
-        if (key === "period" || key === "filters") close(); else back();
+        if (key === "filters") close(); else back();
       };
       const commit = (filter: HistoryFilter, showPeriodSummary = true) => {
         this.panel = undefined;
         if (key === "period") this.showSummary = showPeriodSummary;
-        this.apply({ ...filter, search: this.searchText.trim() || undefined });
-        filterButtons.get(group)?.focus({ preventScroll: true });
+        this.apply({ ...this.filter, ...filter, search: this.searchText.trim() || undefined });
+        filters.focus({ preventScroll: true });
       };
       if (key === "period") {
         renderPeriod(panel, this.filter, today, commit, close, restore ? previousDates : []);
         if (focusPanel) panel.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
       } else if (key === "filters") {
-        panel.createEl("h3", { text: tf($ => $.history.transactionFilters) });
-        const choices = panel.createDiv({ cls: "finance-history-controls" });
-        for (const name of filterKeys) {
-          const value = this.filter[name];
-          const label = value && (name === "kind" ? tf($ => $.kinds[this.filter.kind!]) : accountByName.get(value)?.label ?? value);
-          const button = action(choices, label ? tf($ => $.history.filters.withValue, { filter: tf($ => $.history.filters[name]), value: label }) : tf($ => $.history.filters[name]), "chevron-right");
-          button.dataset.historyFilter = name;
-          button.onclick = () => { this.panel = name; paintPanel(true); };
-        }
-        action(choices, tf($ => $.actions.close)).onclick = close;
         if (focusPanel) choices.querySelector("button")?.focus({ preventScroll: true });
       } else if (key === "kind") {
         const options = panel.createDiv({ cls: "finance-history-controls" });
         for (const name of ["" as const, ...Object.keys(historyKinds) as (keyof typeof historyKinds)[]]) {
           const button = options.createEl("button", { text: name ? tf($ => $.kinds[name]) : tf($ => $.history.allTransactions), type: "button", cls: "finance-control",
             attr: { "data-history-kind": name, "aria-pressed": String((this.filter.kind ?? "") === name) } });
-          button.onclick = () => commit({ ...this.filter, kind: name || undefined });
+          button.onclick = () => commit({ kind: name || undefined });
         }
         action(options, tf($ => $.history.backToFilters)).onclick = back;
         if (focusPanel) options.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
       } else {
         const options = accounts.filter(item => (key === "account" ? /^(Assets|Liabilities|Equity):/ : /^(Expenses|Income):/).test(item.account));
         renderAccountChoices(panel, key, options, this.filter[key],
-          value => commit({ ...this.filter, [key]: value }), back, focusPanel);
+          value => commit({ [key]: value }), back, focusPanel);
         const field = panel.querySelector<HTMLInputElement>(".finance-picker-bar input");
         if (restore && field && pickerSearch) {
           field.value = pickerSearch;
@@ -197,31 +188,32 @@ export class JournalView {
       }
     };
 
-    for (const key of ["period", "filters"] as const) {
-      const title = key === "period" ? tf($ => $.history.allDates) : tf($ => $.history.filters.title);
-      const button = action(controls, title, "chevron-down");
-      button.setAttribute("aria-controls", panelId);
+    for (const key of ["filters", "period", ...filterKeys] as const) {
+      const toggle = key === "filters";
+      const button = action(toggle ? controls : choices, toggle ? tf($ => $.history.filters.title) : tf($ => $.history.filters[key]),
+        toggle ? "sliders-horizontal" : "chevron-down");
+      button.setAttribute("aria-controls", toggle ? panelId : panel.id);
       button.dataset.historyFilter = key;
       filterButtons.set(key, button);
       button.onclick = () => {
-        const alreadyOpen = key === "period" ? this.panel === key : !!this.panel && this.panel !== "period";
-        this.panel = alreadyOpen ? undefined : key;
-        paintPanel(Boolean(this.panel));
-      };
-      button.onkeydown = event => {
-        if (event.key !== "Escape" || event.isComposing || button.getAttribute("aria-expanded") !== "true") return;
-        event.preventDefault();
-        event.stopPropagation();
-        this.panel = undefined;
-        paintPanel();
+        this.panel = toggle && this.panel ? undefined : this.panel === key ? "filters" : key;
+        paintPanel(this.panel === key);
       };
     }
-    const sort = action(controls, tf($ => $.labels.date));
+    const filters = filterButtons.get("filters")!;
+    filters.onkeydown = event => {
+      if (event.key !== "Escape" || event.isComposing || !this.panel) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.panel = undefined;
+      paintPanel();
+    };
+    const sort = action(controls, tf($ => $.labels.date), "arrow-up-down");
     sort.addClass("finance-history-sort");
     sort.onclick = () => this.apply({ ...this.filter, search: this.searchText.trim() || undefined,
       order: this.filter.order === "oldest" ? "newest" : "oldest" });
 
-    const summaryButton = action(summaryActions, tf($ => $.history.showPeriodTotals));
+    const summaryButton = action(controls, tf($ => $.history.totals));
     summaryButton.addClass("finance-history-summary-toggle");
     summaryButton.setAttribute("aria-controls", summary.id);
     summaryButton.onclick = () => {
@@ -282,7 +274,7 @@ export class JournalView {
           if (key === "period") this.showSummary = false;
           this.apply({ ...this.filter, ...patch, search: this.searchText.trim() || undefined });
           paintPanel();
-          filterButtons.get(key === "period" ? "period" : "filters")?.focus({ preventScroll: true });
+          filters.focus({ preventScroll: true });
         };
       };
       if (from || through) remove("period", dateRange(from, through), { from: undefined, through: undefined });
@@ -310,14 +302,22 @@ export class JournalView {
         : dateRange(shortDate(from), shortDate(through));
       period.firstElementChild?.setText(caption || tf($ => $.history.allDates));
       period.setAttribute("aria-label", tf($ => $.history.periodWithRange, { range: fullRange || tf($ => $.history.allDates) }));
-      const filterCount = filterKeys.filter(key => this.filter[key]).length;
-      filterButtons.get("filters")!.firstElementChild?.setText(filterCount ? tf($ => $.history.filters.active, { count: filterCount }) : tf($ => $.history.filters.title));
+      for (const key of filterKeys) {
+        const value = this.filter[key];
+        const label = value && (key === "kind" ? tf($ => $.kinds[this.filter.kind!]) : accountByName.get(value)?.label ?? value);
+        const button = filterButtons.get(key)!;
+        const title = tf($ => $.history.filters[key]);
+        button.firstElementChild?.setText(label || title);
+        button.setAttribute("aria-label", label ? tf($ => $.history.filters.withValue, { filter: title, value: label }) : title);
+      }
+      const filterCount = filterKeys.filter(key => this.filter[key]).length + Number(!!fullRange);
+      filters.firstElementChild?.setText(filterCount ? tf($ => $.history.filters.active, { count: filterCount }) : tf($ => $.history.filters.title));
       sort.firstElementChild?.setText(order === "oldest" ? tf($ => $.history.oldestFirst) : tf($ => $.history.newestFirst));
       sort.setAttribute("aria-label", order === "oldest" ? tf($ => $.history.sortNewestFirst) : tf($ => $.history.sortOldestFirst));
       const valuation = { book: loaded.book, currency: plugin.displayCurrency, rates: plugin.rates.cachedRates() };
       summary.hidden = !this.showSummary;
       summaryButton.setAttribute("aria-expanded", String(this.showSummary));
-      summaryButton.firstElementChild?.setText(this.showSummary ? tf($ => $.history.hideTotals) : fullRange ? tf($ => $.history.showTotals) : tf($ => $.history.showPeriodTotals));
+      summaryButton.setAttribute("aria-label", this.showSummary ? tf($ => $.history.hideTotals) : fullRange ? tf($ => $.history.showTotals) : tf($ => $.history.showPeriodTotals));
       if (this.showSummary) renderCashFlow(summary, this.filter, valuation);
       else summary.empty();
       try {

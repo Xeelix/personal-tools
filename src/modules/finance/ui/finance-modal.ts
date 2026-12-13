@@ -29,6 +29,7 @@ export class FinanceFormModal extends Modal {
   }
 
   onOpen() {
+    this.containerEl.addClass("finance-entry-container");
     this.modalEl.addClass("finance-form-modal");
     labelFinanceDialog(this);
     this.render(this.options);
@@ -58,6 +59,7 @@ export class FinanceFormModal extends Modal {
     const form = this.contentEl.createEl("form", { cls: "finance-data-form" });
     const fields = form.createDiv("finance-form-fields");
     options.render(fields, next => this.render(next), signal);
+    this.modalEl.toggleClass("is-directory-editor", !!fields.querySelector(".finance-style"));
     const error = form.createDiv({ cls: "finance-form-error", attr: { role: "alert" } });
     const actions = form.createDiv("finance-form-actions");
     const cancel = actions.createEl("button", { text: tf($ => $.actions.cancel), attr: { type: "button" } });

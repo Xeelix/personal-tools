@@ -1,6 +1,9 @@
 .finance-directory {
   --finance-directory-indent: 12px;
-  --finance-directory-control: var(--finance-hit, 32px);
+  --finance-directory-control: max(36px, var(--finance-hit));
+  --directory-face: 40px;
+  --directory-pad: 6px;
+  --directory-actions: calc(3 * var(--finance-directory-control));
 
   min-width: 0;
 }
@@ -20,11 +23,27 @@
 }
 
 .finance-directory-group {
-  margin-block: var(--finance-space-3);
+  margin-block: 12px 20px;
 }
 
 .finance-directory-group h3 {
-  margin: 0 0 var(--size-4-2);
+  margin: 0 0 4px;
+}
+
+.finance-directory button.finance-directory-fold {
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  gap: 6px;
+  width: 100%;
+  height: auto;
+  min-height: var(--finance-directory-control);
+  padding: 4px var(--directory-pad);
+  background: transparent;
+  box-shadow: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
   color: var(--text-muted);
   font-size: var(--font-ui-small);
   font-weight: var(--font-semibold);
@@ -35,14 +54,29 @@
   grid-template-columns: minmax(0, 1fr) fit-content(42%) auto;
   gap: var(--size-2-2) var(--size-4-2);
   align-items: center;
-  padding-block: 7px;
-  padding-inline-start: calc(var(--directory-depth) * var(--finance-directory-indent));
+  min-height: 52px;
+  padding: var(--directory-pad);
+  padding-inline-start: calc(var(--directory-pad) + var(--directory-depth) * var(--finance-directory-indent));
+}
+
+:where(.finance-directory-item + .finance-directory-item) > .finance-directory-row {
   border-block-start: var(--border-width) solid var(--background-modifier-border);
+}
+
+.finance-directory-row:hover,
+.finance-directory button.finance-directory-fold:hover {
+  border-radius: 10px;
+  background: var(--background-modifier-hover);
+}
+
+.finance-directory :is(button, summary):focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
 }
 
 .finance-directory-summary {
   min-width: 0;
-  gap: var(--size-2-2);
+  gap: var(--finance-space-2);
 }
 
 .finance-directory-name {
@@ -58,6 +92,8 @@
 .finance-directory .finance-directory-icon-button {
   display: inline-grid;
   place-items: center;
+  min-inline-size: var(--finance-directory-control);
+  min-block-size: var(--finance-directory-control);
   width: var(--finance-directory-control);
   height: var(--finance-directory-control);
   padding: 0;
@@ -74,9 +110,9 @@
   .finance-directory-row
   .finance-directory-icon-button:is(:hover, :focus-visible, [aria-expanded="true"]) {
   color: var(--text-normal);
-  background: var(--background-modifier-hover);
 }
 
+.finance-directory-fold svg,
 .finance-directory-branch svg {
   width: var(--icon-s);
   height: var(--icon-s);
@@ -100,7 +136,7 @@
   background: transparent;
   box-shadow: none;
   font-size: var(--font-ui-small);
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
   text-align: start;
   text-decoration: none;
   white-space: normal;
@@ -120,6 +156,7 @@
   position: relative;
   grid-column: 3;
   justify-content: end;
+  width: var(--directory-actions);
   gap: 0;
 }
 
@@ -142,7 +179,8 @@
 }
 
 .finance-directory-amounts {
-  font-size: var(--font-ui-small);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-medium);
   font-variant-numeric: tabular-nums;
   text-align: end;
   overflow-wrap: anywhere;
@@ -198,15 +236,18 @@
 }
 
 @media (pointer: coarse) {
-  .finance-directory,
-  .finance-form-modal {
-    --finance-directory-control: 3rem;
+  .finance-directory {
+    --directory-face: 44px;
+    --directory-pad: 4px;
+    --finance-directory-control: 44px;
   }
 }
 
 .finance-directory-heading h2 {
   margin: 0;
-  font-size: var(--font-ui-medium);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
 }
 
 .finance-dashboard .finance-directory-create {
@@ -220,7 +261,7 @@
   inset-block-start: 100%;
   inset-inline-end: 0;
   width: max-content;
-  max-width: min(260px, 80vw);
+  max-width: min(260px, 85cqw);
 }
 
 .finance-directory-menu[hidden] {
@@ -236,6 +277,7 @@
 
 .finance-group-total {
   margin-inline-start: auto;
+  max-width: 62%;
   text-align: end;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -259,15 +301,20 @@
   }
 
   .finance-directory-heading h2,
-  .finance-dashboard .finance-directory-history {
+  .finance-dashboard :is(.finance-directory-history, .finance-directory-pencil) {
     display: none;
   }
 
   .finance-directory {
-    --finance-directory-indent: 6px;
+    --finance-directory-indent: 4px;
+    --directory-actions: var(--finance-directory-control);
+    --directory-pad: 4px;
+    --directory-face: 44px;
+    --finance-directory-control: 44px;
   }
 
+  .finance-directory-summary,
   .finance-directory-row {
-    gap: var(--size-2-2) 4px;
+    gap: 4px;
   }
 }

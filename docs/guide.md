@@ -8,13 +8,13 @@ Open **PT → Finance**. In an empty vault, create a book and add a card account
 
 1. Set an opening balance for the currency and start date if the card already has funds. This is not income.
 2. Add an expense category such as Groceries. In the overview, record an expense with the account, category and amount.
-3. Select the purchase under recent transactions. History highlights it in the same period. Expand the row to see the postings or open the source entry.
+3. Select the purchase under **Recent transactions** to see its postings in place. Choose **View history** to highlight the purchase in History for the same period. Expand the highlighted row to open the source entry.
 
 A refund reduces spending. Moving funds between your accounts is a transfer, not an expense. For a currency exchange, enter both actual amounts. Save appends the entry or batch to the journal.
 
 ## Read the overview
 
-Net worth and reconciliation status are current. Income, spending and the three most recent transactions follow the selected period. A calendar week starts on Monday; the last seven days include today. Apply a past month or choose two inclusive dates. On a narrow screen the section title opens navigation.
+Net worth and reconciliation status are current. Income, spending and the three most recent transactions follow the selected period. A calendar week starts on Monday; the last seven days include today. Select the date range to open a dialog with shortcuts, a month selector and two inclusive dates. On a narrow screen the section title opens navigation.
 
 Expand income or spending to see categories. Select one to open History for the same dates. The recent list remembers whether it was collapsed on this device. Fees increase spending. `≈` marks an estimate. Choose a display currency next to net worth. Flow amounts use the monthly average for the transaction month or the last available average. With daily rates only, the transaction date applies. Account balances use current rates.
 
@@ -24,7 +24,7 @@ Select an icon to preview a different one. Reset clears both overrides in the dr
 
 ## Search history
 
-Opening History directly starts with all dates and no totals. The history link from the overview carries over the period and shows totals. Combine text, account, category, date and transaction type filters. Sort by date. Totals span all matching pages, not just visible rows. A category matches a whole transaction: a split receipt may include other categories. Hiding totals keeps the filters.
+Opening History directly starts with all dates and no totals. The history link from the overview carries over the period and shows totals. Use **Filters** under the search box to choose dates, account, category and transaction type. Search the account and category lists by name. Remove one filter with its ×. **Newest / Oldest** changes the order. **Totals** asks for a period if none is selected; choose **All time** to include all dates. Totals span all matching pages, not just visible rows. A category matches a whole transaction: a split receipt may include other categories. Hiding totals keeps the filters.
 
 ## Reconcile an account
 
@@ -38,11 +38,11 @@ Set the account type to investment. Record deposits and withdrawals, then update
 
 ## Rates
 
-Each currency shows the rate per USD used for net worth. Expand it to compare the book and device cache. You can use the book offline.
+Each currency shows the rate per USD used for net worth and its source. Expand it to compare the book and device cache. You can use the book offline.
 
-- Select **Check** for a one-time online refresh. This does not enable automatic updates.
-- For automatic refresh, open **Exchange rates → Cache settings → Update automatically on this device**. It is off by default. Turn it off there to stop background requests.
-- To fill missing monthly averages, request a preview separately. Only confirmation writes the proposed lines to the book. Keep manual daily prices above the monthly averages section.
+- Select **Check** and confirm the request to the Bank of Russia (RUB, TRY) and Kraken (USDT). This updates only the device cache, not the book.
+- Open **… → Rate settings and file** to open the rates file or change automatic updates. Updates are off by default. **Save** applies the setting to this device; **Cancel** discards it.
+- Expand the monthly averages and select **Review** to see missing currencies and months offline. **Request rates** fetches a preview. Only **Add to book** writes the proposed lines. Keep manual daily prices above the monthly averages section.
 
 These requests use the Bank of Russia (`www.cbr.ru`, RUB and TRY) and Kraken (`api.kraken.com`, USDT/USD). Providers can see your IP address, requested dates or ranges and currency identifiers. Personal Tools does not send account names, balances, transactions or notes.
 

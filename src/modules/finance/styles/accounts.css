@@ -7,9 +7,13 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  min-height: 42px;
+  min-height: max(40px, var(--finance-directory-control, 44px));
   height: auto;
-  padding: var(--size-4-2);
+  padding: 6px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--input-radius, var(--radius-s));
+  box-shadow: none;
+  background: var(--background-modifier-form-field);
   text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;

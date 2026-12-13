@@ -24,23 +24,44 @@
   font-size: var(--font-ui-medium);
 }
 
-.finance-rates-settings {
-  position: relative;
+.modal.finance-rates-modal {
+  width: min(398px, calc(100% - 24px));
+  padding: 20px;
+  border-radius: 15px;
+  overflow-wrap: anywhere;
 }
 
-.finance-rates-settings summary {
-  display: grid;
-  place-items: center;
-  width: var(--finance-hit);
-  height: var(--finance-hit);
-  cursor: pointer;
+.finance-rates-modal .finance-form-actions {
+  justify-content: space-between;
 }
 
-.finance-rates-settings .finance-popup {
-  position: absolute;
-  inset-inline-end: 0;
-  z-index: 3;
-  width: min(300px, 90cqi);
+.finance-rates-modal .finance-form-fields {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.finance-rates-setting span {
+  flex: 1;
+}
+
+.finance-rates-modal small {
+  color: var(--text-muted);
+}
+
+.finance-rates-actions {
+  flex-wrap: nowrap;
+  margin-inline-start: auto;
+}
+
+.finance-rates-actions button {
+  min-block-size: max(36px, var(--finance-hit));
+}
+
+.finance-rates-modal .finance-form-fields button {
+  justify-self: start;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--input-height);
+  white-space: normal;
 }
 
 .finance-rates-status:empty {
@@ -58,7 +79,6 @@
 .finance-dashboard button.finance-quote {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) fit-content(44%) auto;
-  grid-template-areas: "badge name value arrow";
   gap: 12px;
   width: 100%;
   height: auto;
@@ -72,6 +92,10 @@
   border-radius: 0;
 }
 
+.finance-quote > .finance-badge {
+  grid-area: auto;
+}
+
 .finance-quote small,
 .finance-rate-details time {
   display: block;
@@ -81,7 +105,7 @@
 
 .finance-rate-value {
   text-align: end;
-  font-size: 16px;
+  font-size: var(--font-ui-medium);
   font-weight: var(--font-semibold);
 }
 
@@ -103,6 +127,13 @@
 
 .finance-rate-used {
   color: var(--text-accent);
+}
+
+.finance-monthly > small {
+  display: block;
+  margin-block-start: var(--size-4-3);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
 }
 
 .finance-rate-warning,
@@ -134,6 +165,8 @@
 }
 
 .finance-dashboard table.finance-rates-table {
+  --table-width: 100%;
+
   width: 100%;
   table-layout: fixed;
   font-size: var(--font-ui-small);
@@ -142,7 +175,7 @@
 }
 
 .finance-dashboard .finance-rates-table :is(th, td) {
-  padding: 8px 3px;
+  padding: var(--size-4-3) var(--size-4-1);
   border: 0;
   border-bottom: var(--finance-rule);
   text-align: end;
@@ -169,4 +202,11 @@
   max-height: 40vh;
   overflow: auto;
   white-space: pre-wrap;
+}
+
+@container (max-width: 560px) {
+  .finance-dashboard button.finance-quote {
+    gap: var(--finance-space-2);
+    font-size: var(--font-ui-small);
+  }
 }

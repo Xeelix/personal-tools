@@ -26,7 +26,7 @@ export function renderDashboardHeader(root: HTMLElement, id: string, select: (se
   menu.hidden = true;
   const expense = line.createEl("button", { cls: "finance-control finance-quick-expense", type: "button" });
   expense.createSpan({ text: "+", attr: { "aria-hidden": "true" } });
-  expense.appendText(" " + tf($ => $.kinds.expense));
+  expense.appendText(tf($ => $.kinds.expense));
   expense.onclick = addExpense;
   const tabs = header.createDiv({ cls: "finance-tabs", attr: { role: "tablist", "aria-label": tf($ => $.dashboard.financeSections) } });
   const wide = new Map<FinanceSection, HTMLButtonElement>();

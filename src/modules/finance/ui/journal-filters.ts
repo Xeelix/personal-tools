@@ -37,11 +37,11 @@ export function renderPeriod(panel: HTMLElement, filter: HistoryFilter, today: s
   action(form, tf($ => $.actions.cancel)).onclick = close;
   form.onsubmit = event => {
     event.preventDefault();
-    commit({ ...filter, from: from.value || undefined, through: through.value || undefined }, Boolean(from.value || through.value));
+    commit({ from: from.value || undefined, through: through.value || undefined }, Boolean(from.value || through.value));
   };
   const presets = panel.createDiv({ cls: "finance-history-controls" });
   const preset = (text: string, range: Pick<HistoryFilter, "from" | "through">) => {
-    presets.createEl("button", { text, attr: { type: "button" }, cls: "finance-control" }).onclick = () => commit({ ...filter, ...range });
+    presets.createEl("button", { text, attr: { type: "button" }, cls: "finance-control" }).onclick = () => commit(range);
   };
   const quick: [QuickPeriod, string][] = [["today", tf($ => $.history.today)], ["yesterday", tf($ => $.history.yesterday)],
     ["twoDays", tf($ => $.history.last2Days)], ["sevenDays", tf($ => $.history.last7Days)]];

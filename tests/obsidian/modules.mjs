@@ -61,6 +61,9 @@ export async function verifyModules(ev, wait, today, locale, movePointer) {
   await ev(`${inside('.finance-tab[data-tab="home"]')}.click()`);
   await wait(row);
   await ev(`(${dashboard}).querySelectorAll('.finance-home-expense')[1].click()`);
+  const viewHistory = inside('.finance-home-expense[aria-expanded="true"] + .finance-recent-detail:not([hidden]) button');
+  await wait(`${viewHistory}?.getClientRects().length`);
+  await ev(`${viewHistory}.click()`);
   const target = inside('.finance-history-entry-toggle.is-targeted');
   await wait(target);
   assert.equal(await ev(`${target}.getAttribute('aria-expanded')`), 'false');

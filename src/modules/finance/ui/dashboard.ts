@@ -119,15 +119,15 @@ class DashboardController implements FinanceSurface {
 
   private parkRangeEditor(focus = this.contentEl.ownerDocument.activeElement) {
     const editor = this.rangeEditor;
-    editor?.suspend();
     if (!editor || !this.overviewSelection.draft) {
+      editor?.suspend();
       this.rangeEditor = undefined;
       this.parkedRangeFocus = undefined;
       return;
     }
-    if ((editor.anchor.contains(focus)) && this.contentEl.ownerDocument.hasFocus())
+    if (editor.popup.contains(focus) && this.contentEl.ownerDocument.hasFocus())
       this.parkedRangeFocus = focus?.getAttribute("data-range-control") ?? undefined;
-    editor.anchor.remove();
+    editor.suspend();
   }
 
   private resetShell() {
@@ -221,10 +221,10 @@ class DashboardController implements FinanceSurface {
         const restoreCurrencyOpen = currency?.open ?? false;
         const search = currency?.querySelector<HTMLInputElement>("input");
         const searchSelection = search && [search.value, search.selectionStart, search.selectionEnd] as const;
-        const monthControl = panel.querySelector(".finance-home-month");
+        const monthControl = this.rangeEditor?.popup.querySelector(".finance-home-month");
         const monthFocusLabel = monthControl?.contains(focus) ? focus?.getAttribute("aria-label") : undefined;
         const doc = panel.ownerDocument;
-        const rangeFocus = panel.contains(focus) ? focus?.getAttribute("data-range-control")
+        const rangeFocus = panel.contains(focus) || this.rangeEditor?.popup.contains(focus) ? focus?.getAttribute("data-range-control")
           : focus === doc.body && doc.hasFocus() && this.canRestoreFocus() ? this.parkedRangeFocus : null;
         const home = renderDashboardHome(
           panel, loaded, this.plugin, catalog, this.today, this.overviewSelection,
@@ -247,9 +247,13 @@ class DashboardController implements FinanceSurface {
         this.rangeEditor = home.editor;
         this.homeRange = home.range;
         this.parkedRangeFocus = undefined;
-        if (rangeFocus) panel.querySelector<HTMLElement>(`[data-range-control="${CSS.escape(rangeFocus)}"]`)?.focus({ preventScroll: true });
+        if (rangeFocus) {
+          if (this.overviewSelection.draft && rangeFocus !== "toggle") home.editor.open();
+          const scope = home.editor.popup.isConnected ? home.editor.popup : panel;
+          scope.querySelector<HTMLElement>(`[data-range-control="${CSS.escape(rangeFocus)}"]`)?.focus({ preventScroll: true });
+        }
         if (monthFocusLabel) {
-          const updated = panel.querySelector<HTMLElement>(".finance-home-month");
+          const updated = home.editor.months.querySelector<HTMLElement>(".finance-home-month");
           if (updated && !updated.hidden) {
             const target = Array.from(updated.querySelectorAll<HTMLElement>("button:not(:disabled), select"))
               .find(element => element.getAttribute("aria-label") === monthFocusLabel);

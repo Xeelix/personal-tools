@@ -110,6 +110,7 @@ export class DirectoryView {
     };
     const reveal = (account: string, inactive: boolean) => {
       const path = account.split(":");
+      this.collapsedBranches.delete("group:" + path[0]);
       if (inactive) this.expandedInactive.add(path[0]);
       for (let length = 2; length < path.length; length++)
         this.collapsedBranches.delete((inactive ? "inactive:" : "") + path.slice(0, length).join(":"));
@@ -236,7 +237,7 @@ export class DirectoryView {
     };
     const header = shell.createDiv("finance-directory-heading");
     header.createEl("h2", { text: tf($ => $.directory[kind].title) });
-    const add = header.createEl("button", { cls: "finance-control finance-directory-create", text: kind === "accounts" ? tf($ => $.directory.addAccountButton) : tf($ => $.directory.addCategoryButton), type: "button" });
+    const add = header.createEl("button", { cls: "finance-control finance-directory-create", text: kind === "accounts" ? tf($ => $.directory.addAccountButton) : tf($ => $.directory.addCategoryButton), attr: { type: "button" } });
     add.dataset.directoryFocus = "add";
     const openCreate = () => create("add");
     add.onclick = openCreate;
@@ -244,7 +245,7 @@ export class DirectoryView {
     if (openingAccount && availableOn(openingAccount, today) && !balances.has(openingAccount.account) &&
         loaded.book.lastReconciliation(today)?.account !== openingAccount.account) {
       const opening = shell.createEl("button", { cls: "finance-quiet finance-opening-balance",
-        text: tf($ => $.directory.enterOpeningBalance), type: "button" });
+        text: tf($ => $.directory.enterOpeningBalance), attr: { type: "button" } });
       opening.dataset.directoryFocus = "opening-balance";
       opening.onclick = () => void plugin.openInput(openingAccount.account, "Сверка", "opening");
     }
@@ -255,14 +256,31 @@ export class DirectoryView {
       for (const account of members)
         (account.archived || (account.closed && account.closed < today) ? inactive : active).push(account);
       const section = shell.createEl("section", { cls: "finance-directory-group" });
-      const heading = section.createEl("h3");
+      const heading = section.createEl("h3").createEl("button", {
+        cls: "finance-directory-fold", attr: { type: "button" },
+      });
+      const arrow = heading.createSpan({ attr: { "aria-hidden": "true" } });
       heading.createSpan({ text: accountRootLabel(group) });
+      const list = section.createDiv("finance-directory-list");
+      const fold = (collapsed: boolean) => {
+        list.hidden = collapsed;
+        heading.setAttribute("aria-expanded", String(!collapsed));
+        setIcon(arrow, collapsed ? "chevron-right" : "chevron-down");
+      };
+      const groupKey = "group:" + group;
+      heading.dataset.directoryFocus = groupKey;
+      heading.onclick = () => {
+        if (list.hidden) this.collapsedBranches.delete(groupKey);
+        else this.collapsedBranches.add(groupKey);
+        fold(!list.hidden);
+      };
+      fold(this.collapsedBranches.has(groupKey));
       if (kind === "accounts") {
         const totals = groupAmounts(active.flatMap(item => balances.get(item.account) ?? []));
         heading.createSpan({ cls: "finance-group-total", text: totals.map(({ number, currency }) =>
           formatUnits(number) + " " + currency).join(" · ") });
-      }
-      if (!active.length) section.createEl("p", {
+      } else heading.createSpan({ cls: "finance-group-total", text: String(active.length) });
+      if (!active.length) list.createEl("p", {
         cls: "finance-directory-detail",
         text: kind === "accounts" ? tf($ => $.directory.noActiveAccounts) : tf($ => $.directory.noActiveCategories),
       });
@@ -293,8 +311,8 @@ export class DirectoryView {
         }
         const nameKey = "name:" + actionKey;
         if (!account) {
-          const branch = summary.createEl("button", { cls: "finance-directory-branch finance-directory-chevron", type: "button",
-            attr: { "aria-expanded": String(!collapsed) } });
+          const branch = summary.createEl("button", { cls: "finance-directory-branch finance-directory-chevron",
+            attr: { type: "button", "aria-expanded": String(!collapsed) } });
           branch.dataset.directoryFocus = nameKey;
           setIcon(branch.createSpan({ attr: { "aria-hidden": "true" } }), collapsed ? "chevron-right" : "chevron-down");
           setIcon(branch.createSpan({ attr: { "aria-hidden": "true" } }), collapsed ? "folder" : "folder-open");
@@ -303,16 +321,17 @@ export class DirectoryView {
           text.createSpan({ text: tf($ => $.directory[kind].group), cls: "finance-directory-detail" });
           branch.onclick = () => toggle(nameKey);
         } else {
-          const face = account.declaration ? summary.createEl("button", { type: "button", cls: "finance-style-edit",
-            attr: { "aria-label": tf($ => $.directory.chooseIcon) + ": " + label } }) : summary.createSpan();
+          const face = account.declaration ? summary.createEl("button", { cls: "finance-style-edit",
+            attr: { type: "button", "aria-label": tf($ => $.directory.chooseIcon) + ": " + label } }) : summary.createSpan();
           renderBadge(face, appearanceOf(path, byPath));
           if (account.declaration) {
+            setTooltip(face, tf($ => $.directory.chooseIcon) + ": " + label);
             face.dataset.directoryFocus = "style:" + actionKey;
             face.onclick = () => edit(account, face.dataset.directoryFocus!, true);
           }
           const name = summary.createDiv("finance-directory-name");
           if (account.declaration) {
-            const editable = name.createEl("button", { cls: "finance-directory-edit", text: label, type: "button" });
+            const editable = name.createEl("button", { cls: "finance-directory-edit", text: label, attr: { type: "button" } });
             editable.dataset.directoryFocus = nameKey;
             editable.onclick = () => edit(account, nameKey);
           } else name.createSpan({ text: label });
@@ -332,8 +351,11 @@ export class DirectoryView {
         if (account) {
           const history = iconButton(actions, "history", tf($ => $.directory.historyFor, { name: label }), "finance-directory-history");
           history.onclick = () => selectHistory(path);
-          if (account.declaration) iconButton(actions, "pencil", tf($ => $.actions.edit) + ": " + label,
-            "finance-directory-pencil").onclick = () => edit(account, nameKey);
+          if (account.declaration) {
+            const pencil = iconButton(actions, "pencil", tf($ => $.actions.edit) + ": " + label, "finance-directory-pencil");
+            pencil.dataset.directoryFocus = "pencil:" + actionKey;
+            pencil.onclick = () => edit(account, "pencil:" + actionKey);
+          }
         }
         const menuKey = "menu:" + actionKey;
         const menuToggle = iconButton(actions, "more-horizontal", tf($ => $.directory.actionsFor, { name: label }), "finance-directory-menu-toggle");
@@ -376,7 +398,7 @@ export class DirectoryView {
           }, 0);
         });
         const menuAction = (text: string, cls: string, action: () => void) => {
-          const button = menu.createEl("button", { cls: "finance-control " + cls, text, type: "button" });
+          const button = menu.createEl("button", { cls: "finance-control " + cls, text, attr: { type: "button" } });
           button.onclick = () => { closeMenu(true); action(); };
           return button;
         };
@@ -410,9 +432,9 @@ export class DirectoryView {
         if (tree.account) renderNode(parent, tree, 0, archivedTree);
         else for (const child of tree.children) renderNode(parent, child, 0, archivedTree);
       };
-      renderTree(section, active, false);
+      renderTree(list, active, false);
       if (inactive.length) {
-        const details = section.createEl("details", { cls: "finance-directory-inactive" });
+        const details = list.createEl("details", { cls: "finance-directory-inactive" });
         details.createEl("summary", { text: tf($ => $.directory.inactiveCount, { count: inactive.length }) });
         details.open = this.expandedInactive.has(group);
         details.ontoggle = () => {

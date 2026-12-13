@@ -3,7 +3,7 @@ import {
   Notice,
   requestUrl,
   Plugin,
-  TFile, TFolder, View,
+  TFile, TFolder,
 } from "obsidian";
 import { paths as bookFilePaths, bookPaths, bookPathsList, resolveBookPaths, type ActiveBookPaths, type Book, type DirectoryEdit } from "./domain/book";
 import { openDashboardNote } from "../../core/navigation";
@@ -15,7 +15,7 @@ import { BookWrites, BookWriteConflict } from "./storage/book-writes";
 import type { BookSnapshot, Entry, InvestmentValuationInput } from "./domain/ledger";
 import { JournalSave, type Row } from "./storage/journal-save";
 import { OperationInput } from "./ui/operation-input";
-import { FinanceFormModal } from "./ui/finance-modal";
+import { FinanceFormModal, type FinanceFormOptions } from "./ui/finance-modal";
 import { registerBeancountEditor, type LedgerEditor } from "./ui/editor/editor-entry";
 import { canCreateBook, createBook } from "./storage/onboarding";
 import { localDate, type ReportPeriod } from "./domain/report-period";
@@ -103,21 +103,32 @@ export class Finance {
     for (const view of this.surfaces) view.refreshDisplayPreferences();
   }
 
-  openRatesCompletion(trigger?: HTMLElement) {
-    if (this.ratesDialog?.modalEl.isConnected) return;
-    this.ratesDialog = new FinanceFormModal(this.app, tf($ => $.commands.fillHistoryTitle), {
-      submit: tf($ => $.rates.review),
+  openRatesDialog(title: string, options: FinanceFormOptions, trigger?: HTMLElement) {
+    if (this.unloaded || this.ratesDialog?.modalEl.isConnected) return;
+    const root = trigger?.closest(".finance-tab-panel");
+    const focus = trigger?.dataset.ratesFocus;
+    const dialog = new FinanceFormModal(this.app, title, options, () => {
+      this.ratesDialog = undefined;
+      if (this.unloaded || !focus) return;
+      const target = trigger?.isConnected ? trigger : root?.querySelector<HTMLElement>(`[data-rates-focus="${CSS.escape(focus)}"]`)
+        ?? root?.querySelector<HTMLElement>('[data-rates-focus="archive"]');
+      target?.focus({ preventScroll: true });
+    });
+    this.ratesDialog = dialog;
+    dialog.modalEl.addClass("finance-rates-modal");
+    dialog.open();
+    return dialog;
+  }
+
+  openRatesCompletion(trigger?: HTMLElement, gaps?: string) {
+    this.openRatesDialog(tf($ => $.commands.fillHistoryTitle), {
+      submit: tf($ => $.rates.requestPreview),
       render: fields => {
+        if (gaps) fields.createEl("p", { text: gaps, cls: "finance-rate-preview" });
         fields.createEl("p", { text: tf($ => $.commands.fillHistoryDescription) });
       },
       save: () => this.previewRates(),
-    }, () => {
-      this.ratesDialog = undefined;
-      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-      else if (trigger) this.app.workspace.getActiveViewOfType(View)?.containerEl
-        .querySelector<HTMLElement>(".finance-complete-rates")?.focus({ preventScroll: true });
-    });
-    this.ratesDialog.open();
+    }, trigger);
   }
 
   private async previewRates() {
@@ -134,6 +145,7 @@ export class Finance {
       title: tf($ => $.rates.confirm), submit: tf($ => $.rates.addRates),
       render: (fields: HTMLElement) => {
         fields.createEl("code", { text: path });
+        fields.createEl("small", { text: tf($ => $.rates.providers) });
         fields.createEl("pre", { text: result.added.join("\n"), cls: "finance-rate-preview" });
         for (const reason of result.missing) fields.createEl("small", { text: reason });
       },

@@ -9,10 +9,6 @@
   line-height: var(--line-height-tight);
 }
 
-.finance-dashboard h1 {
-  font-size: var(--h1-size);
-}
-
 .finance-dashboard h2 {
   font-size: var(--font-ui-large);
 }
@@ -86,7 +82,7 @@
   position: absolute;
   z-index: 1;
   inset-inline-end: 0;
-  inline-size: min(17rem, 85cqi);
+  inline-size: min(222px, 90cqi);
   margin-block-start: var(--size-2-2);
   padding: var(--size-4-2);
   border: var(--border-width) solid var(--background-modifier-border);
@@ -101,7 +97,7 @@
 
 .finance-currency-options {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.25em), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--size-2-1);
   max-block-size: 13rem;
   overflow-y: auto;
@@ -109,7 +105,9 @@
 }
 
 .finance-dashboard .finance-currency-option {
-  min-block-size: 34px;
+  min-block-size: var(--finance-hit);
+  height: auto;
+  justify-content: space-between;
   padding-inline: var(--size-2-2);
   white-space: normal;
   overflow-wrap: anywhere;
@@ -120,8 +118,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 var(--size-2-3);
-  margin-block: var(--size-2-2);
-  font-size: clamp(1.1rem, 4.5cqi, 1.75rem);
+  min-inline-size: 0;
   font-weight: var(--font-semibold);
   font-variant-numeric: tabular-nums;
   line-height: var(--line-height-tight);
@@ -144,9 +141,11 @@
 
 .finance-dashboard button.finance-home-expense {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) fit-content(45%);
-  grid-template-areas: "badge title amount" "badge meta amount";
+  grid-template-columns: auto minmax(0, 1fr) fit-content(45%) auto;
+  grid-template-areas: "badge title amount arrow" "badge meta amount arrow";
   align-content: center;
+  font-size: 14px;
+  line-height: 1.45;
   text-align: start;
   gap: 0 var(--finance-space-2);
   inline-size: 100%;
@@ -169,7 +168,7 @@
 .finance-home-expense-meta {
   grid-area: meta;
   color: var(--text-muted);
-  font-size: var(--font-ui-small);
+  font-size: 12px;
 }
 
 .finance-home-expense-amounts {
@@ -182,7 +181,7 @@
   display: block;
   font-variant-numeric: tabular-nums;
   font-weight: var(--font-medium);
-  max-inline-size: 11em;
+  max-inline-size: 100%;
 }
 
 .finance-accounts > li {
@@ -215,8 +214,6 @@
 .is-mobile
   .finance-dashboard
   :is(
-    button.finance-tab,
-    button.finance-quick-expense,
     button.finance-quiet,
     button.finance-account-link,
     .finance-display-currency summary,

@@ -93,7 +93,8 @@ function estimate(
 function renderRecentOperation(
   list: HTMLUListElement, item: HistoryFeedEntry, accounts: ReadonlyMap<string, AccountInfo>, labels: ReadonlyMap<string, string>, today: string, showInHistory: () => void,
 ) {
-  const row = list.createEl("li").createEl("button", { cls: "finance-home-expense", type: "button",
+  const entry = list.createEl("li");
+  const row = entry.createEl("button", { cls: "finance-home-expense", type: "button",
     attr: { "data-kind": item.summary.kind, "data-history-id": String(item.id) } });
   operationBadge(row, item.summary, accounts);
   const kind = tf($ => $.kinds[item.summary.kind]);
@@ -102,19 +103,34 @@ function renderRecentOperation(
   row.createSpan({ cls: "finance-home-expense-title", text: title });
   const metadata = row.createSpan({ cls: "finance-home-expense-meta" });
   metadata.createEl("time", { text: activityDate(item.date, today), attr: { datetime: item.date } });
-  if (item.payee && item.payee !== title) metadata.createSpan({ text: " · " + item.payee });
   const funded = item.postings.filter(posting => /^(Assets|Liabilities):/.test(posting.account));
   const categories = item.postings.filter(posting => /^(Expenses|Income):/.test(posting.account));
-  if (title !== kind && item.summary.kind !== "other") metadata.createSpan({ text: " · " + kind });
-  const names = [...new Set([...funded, ...categories].map(posting => accountLabel(posting.account, labels)))];
+  const names = [...new Set([...categories, ...funded].map(posting => accountLabel(posting.account, labels)))];
   if (names.length) metadata.createSpan({ text: " · " + names.join(" · ") });
   const values = row.createSpan({ cls: "finance-home-expense-amounts" });
   const amounts = funded.length ? funded : item.summary.kind === "other" ? item.summary.sides : [];
   for (const { number, currency } of amounts) {
     if (number === null || !currency || !/[1-9]/.test(number)) continue;
-    values.createSpan({ cls: "finance-home-expense-amount", text: historyAmount(number, currency) });
+    const tone = number.startsWith("-") ? "finance-amount-negative" : "finance-amount-positive";
+    values.createSpan({ cls: "finance-home-expense-amount " + tone, text: historyAmount(number, currency) });
   }
-  row.onclick = showInHistory;
+  setIcon(row.createSpan({ cls: "finance-disclosure", attr: { "aria-hidden": "true" } }), "chevron-right");
+  const detail = entry.createDiv({ cls: "finance-recent-detail" });
+  detail.hidden = true;
+  row.setAttribute("aria-expanded", "false");
+  row.onclick = () => {
+    detail.hidden = !detail.hidden;
+    row.setAttribute("aria-expanded", String(!detail.hidden));
+    if (detail.hidden || detail.childElementCount) return;
+    const facts = [kind, item.payee !== title ? item.payee : undefined].filter(Boolean);
+    detail.createDiv({ cls: "finance-muted", text: facts.join(" · ") });
+    for (const posting of item.postings) {
+      const line = detail.createDiv();
+      line.createSpan({ text: posting.account });
+      line.createSpan({ text: posting.number !== null && posting.currency ? historyAmount(posting.number, posting.currency) : "—" });
+    }
+    detail.createEl("button", { cls: "finance-control", text: tf($ => $.dashboard.viewHistory), attr: { type: "button" } }).onclick = showInHistory;
+  };
 }
 
 function currencyLabel(currency: string) {
@@ -166,13 +182,27 @@ function renderCurrency(root: HTMLElement, catalog: AccountCatalog, plugin: Fina
   filter();
   search.oninput = filter;
   chooser.ontoggle = () => {
-    if (!chooser.open) {
+    if (chooser.open) {
+      const selected = choices.querySelector<HTMLElement>("[aria-pressed=true]");
+      if (selected && !selected.hidden) choices.scrollTop = selected.offsetTop - choices.offsetTop;
+    } else {
       search.value = "";
       filter();
     }
   };
+  chooser.addEventListener("focusout", event => {
+    if (event.relatedTarget && !chooser.contains(event.relatedTarget as Node)) chooser.open = false;
+  });
   chooser.onkeydown = event => {
+    if (chooser.open && !event.isComposing && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      event.preventDefault();
+      const visible = [...options.values()].filter(option => !option.hidden);
+      const index = visible.findIndex(option => option === event.target);
+      (visible[index + (event.key === "ArrowDown" ? 1 : -1)] ?? search).focus();
+      return;
+    }
     if (event.key !== "Escape" || !chooser.open) return;
+    event.preventDefault();
     event.stopPropagation();
     chooser.open = false;
     summary.focus({ preventScroll: true });
@@ -198,37 +228,30 @@ export function renderDashboardHome(
   repaint: () => void,
   previousRange?: ReturnType<typeof renderOverviewRange>,
 ) {
-  // Native date segments may be partially filled while input.value is still empty.
-  // Leave the open editor connected; replace everything that depends on the book.
-  const keptHeader = previousRange?.anchor.parentElement;
-  const keptActivity = keptHeader?.parentElement;
-  for (const child of Array.from(root.children)) if (child !== keptActivity) child.remove();
-  if (keptActivity) for (const child of Array.from(keptActivity.children)) {
-    if (child !== keptHeader) child.remove();
-  }
+  // The dialog owns the native date inputs, including any incomplete segments.
+  root.empty();
   const { book } = loaded;
   const end = new Date(today);
   const accounts = new Map(catalog.accounts.map(item => [item.account, item]));
   const labels = new Map(catalog.accounts.map(account => [account.account, account.label]));
   const capitalHeading = root.id + "-capital";
   const summary = root.createEl("section", { cls: "finance-home-summary", attr: { "aria-labelledby": capitalHeading } });
-  const summaryHeader = summary.createDiv({ cls: "finance-section-header" });
+  const summaryHeader = summary.createDiv({ cls: "finance-worth" });
   summaryHeader.createEl("h2", { text: tf($ => $.dashboard.netWorthToday), cls: "finance-home-metric-label", attr: { id: capitalHeading } });
-  const paintCurrency = renderCurrency(summaryHeader, catalog, plugin);
-  const capital = summary.createDiv({ cls: "finance-home-capital finance-home-metric" });
-  const links = summary.createDiv("finance-section-header");
-  links.createSpan({ cls: "finance-muted", text: tf($ => $.dashboard.valuationDate, { date: dateLabel.format(end) }) });
+  const capital = summaryHeader.createDiv({ cls: "finance-home-capital finance-home-metric",
+    attr: { title: tf($ => $.dashboard.valuationDate, { date: dateLabel.format(end) }) } });
+  const links = summary.createDiv("finance-worth-controls");
+  const paintCurrency = renderCurrency(links, catalog, plugin);
   const accountsLink = links.createEl("button", { type: "button", cls: "finance-control finance-accounts-link",
     text: tf($ => $.directory.accounts.title) });
   setIcon(accountsLink.createSpan("finance-action-icon"), "arrow-right");
   accountsLink.onclick = onShowAccounts;
 
-  const activity = keptActivity ?? root.createEl("section", { cls: "finance-home-activity finance-silent-label", attr: { "aria-label": tf($ => $.dashboard.incomeAndExpenses) } });
-  if (keptActivity) root.insertBefore(summary, keptActivity);
-  const activityHeader = keptHeader ?? activity.createDiv({ cls: "finance-section-header finance-home-section-header" });
-  if (!keptHeader) activityHeader.createEl("h2", { text: tf($ => $.dashboard.incomeAndExpenses) });
-  const editor = previousRange ?? renderOverviewRange(activityHeader, root.id + "-range", selection, repaint, plugin.checkLocalDay.bind(plugin));
-  if (!keptHeader && previousRange) activityHeader.append(editor.anchor, editor.modes);
+  const activity = root.createEl("section", { cls: "finance-home-activity finance-silent-label", attr: { "aria-label": tf($ => $.dashboard.incomeAndExpenses) } });
+  const activityHeader = activity.createDiv({ cls: "finance-section-header finance-home-section-header" });
+  activityHeader.createEl("h2", { text: tf($ => $.dashboard.incomeAndExpenses) });
+  const editor = previousRange ?? renderOverviewRange(plugin.app, activityHeader, root.id + "-range", selection, repaint, plugin.checkLocalDay.bind(plugin));
+  if (previousRange) activityHeader.append(editor.anchor, editor.modes);
   const periodControl = editor.modes;
   periodControl.empty();
   const periodButtons = new Map<ReportPeriod, HTMLButtonElement>();
@@ -276,7 +299,7 @@ export function renderDashboardHome(
   }
   const nextMonth = monthArrow(tf($ => $.dashboard.nextMonth), "chevron-right");
   const applyMonth = monthControl.createEl("button", {
-    cls: "finance-control finance-control-apply finance-month-apply", text: tf($ => $.dashboard.applyMonth), type: "button",
+    cls: "finance-month-apply", text: tf($ => $.dashboard.applyMonth), type: "button",
     attr: { "data-range-control": "apply-month" },
   });
   const paintMonth = () => {
@@ -293,7 +316,7 @@ export function renderDashboardHome(
     ? { from: periodStart(today, "week"), through: today }
     : monthReportRange(today, selectedMonth()));
 
-  const flowMetrics = activity.createDiv("finance-home-flow");
+  const flowMetrics = activity.createDiv({ cls: "finance-home-flow", attr: { "aria-live": "polite" } });
   const flowMetric = (kind: "income" | "expenses", cls: string) => {
     const metric = flowMetrics.createDiv({ cls: "finance-home-metric " + cls, attr: { "data-total": kind } });
     const button = metric.createEl("button", { type: "button", cls: "finance-quiet finance-flow-toggle",
@@ -352,7 +375,7 @@ export function renderDashboardHome(
   const history = recentHeader.createEl("button", {
     cls: "finance-control finance-home-history-link", type: "button",
   });
-  history.createSpan({ text: tf($ => $.dashboard.viewHistory) });
+  history.createSpan({ text: tf($ => $.dashboard.history) });
   setIcon(history.createSpan({ cls: "finance-action-icon", attr: { "aria-hidden": "true" } }), "arrow-right");
   history.onclick = () => onShowHistory();
   const recentBody = recent.createDiv();
@@ -405,7 +428,7 @@ export function renderDashboardHome(
     const { from, through } = range();
     const start = new Date(from), end = new Date(through);
     const currentYear = from.slice(0, 4) === today.slice(0, 4) && through.slice(0, 4) === today.slice(0, 4);
-    editor.paint((currentYear ? dateLabel : shortRangeLabel).formatRange(start, end), dateRangeLabel.formatRange(start, end));
+    editor.paint({ from, through }, (currentYear ? dateLabel : shortRangeLabel).formatRange(start, end), dateRangeLabel.formatRange(start, end));
     for (const [name, button] of periodButtons)
       button.setAttribute("aria-pressed", String(!selection.custom && name === period && (period === "week" || selectedMonth() === currentMonth)));
     paintMonth();

@@ -1,5 +1,5 @@
-import { setIcon } from "obsidian";
-import { tf } from "../locale";
+import { setIcon, setTooltip } from "obsidian";
+import { accountRootLabel, tf } from "../locale";
 import { appearanceOf, palette, type Appearance } from "../domain/appearance";
 import { renderBadge } from "./appearance";
 
@@ -19,9 +19,12 @@ export function styleEditor(fields: HTMLElement, path: () => string, name: HTMLI
   const original = accounts.get(path());
   const draft: Appearance = { icon: original?.icon, color: original?.color };
   const panel = fields.createDiv("finance-style");
-  const preview = panel.createDiv("finance-preview");
+  const preview = fields.createDiv("finance-preview");
+  fields.prepend(preview);
   const face = preview.createSpan();
-  const caption = preview.createSpan();
+  const identity = preview.createDiv();
+  const caption = identity.createDiv();
+  const section = identity.createEl("small");
   const toggle = preview.createEl("button", { attr: { type: "button" }, text: tf($ => $.directory.chooseIcon) });
   const quick = panel.createDiv("finance-style-grid");
   const library = panel.createDiv("finance-icon-library");
@@ -29,8 +32,10 @@ export function styleEditor(fields: HTMLElement, path: () => string, name: HTMLI
     attr: { "aria-label": tf($ => $.directory.findIcon) } });
   const filters = library.createDiv("finance-icon-filters");
   const grid = library.createDiv("finance-style-grid");
+  const colorHeading = panel.createDiv("finance-color-heading");
+  colorHeading.createSpan({ text: tf($ => $.directory.color) });
   const colors = panel.createDiv("finance-style-grid finance-palette");
-  const reset = panel.createEl("button", { attr: { type: "button" }, cls: "finance-style-reset", text: tf($ => $.directory.resetStyle) });
+  const reset = colorHeading.createEl("button", { attr: { type: "button" }, cls: "finance-style-reset", text: tf($ => $.directory.resetStyle) });
   const labels = tf($ => $.directory.iconLabels).split(";");
   const groupNames = tf($ => $.directory.iconGroups).split("|");
   const colorNames = tf($ => $.directory.colorNames).split("|");
@@ -38,6 +43,7 @@ export function styleEditor(fields: HTMLElement, path: () => string, name: HTMLI
   const paint = () => {
     const resolved = appearanceOf(path(), accounts, draft);
     reset.disabled = !draft.icon && !draft.color;
+    section.setText(accountRootLabel(path().split(":")[0]));
     face.empty();
     renderBadge(face, resolved);
     caption.setText(name.value.trim() || tf($ => $.directory.preview));
@@ -54,6 +60,7 @@ export function styleEditor(fields: HTMLElement, path: () => string, name: HTMLI
     const button = parent.createEl("button", { attr: { type: "button", "aria-label": label, "data-finance-icon": icon } });
     setIcon(button, icon);
     if (!button.firstElementChild) { button.remove(); return; }
+    setTooltip(button, label);
     button.onclick = () => { draft.icon = icon; paint(); };
   };
   const filter = () => {
@@ -82,6 +89,7 @@ export function styleEditor(fields: HTMLElement, path: () => string, name: HTMLI
   }
   palette.forEach((color, i) => {
     const button = colors.createEl("button", { attr: { type: "button", "aria-label": colorNames[i], "data-finance-color": color, "data-color": color } });
+    setTooltip(button, colorNames[i]);
     button.onclick = () => { draft.color = color; paint(); };
   });
   reset.onclick = () => { delete draft.icon; delete draft.color; paint(); };
@@ -91,11 +99,18 @@ export function styleEditor(fields: HTMLElement, path: () => string, name: HTMLI
   const show = (expanded: boolean) => {
     toggle.setText(tf($ => expanded ? $.directory.hideIcons : $.directory.chooseIcon));
     toggle.setAttribute("aria-expanded", String(expanded));
+    fields.toggleClass("is-picking-icon", expanded);
     quick.hidden = expanded;
     library.hidden = !expanded;
-    if (expanded) { filter(); search.focus(); } else paint();
+    if (expanded) filter();
+    else paint();
   };
-  toggle.onclick = () => show(Boolean(library.hidden));
+  toggle.onclick = () => {
+    show(Boolean(library.hidden));
+    if (!library.hidden) search.focus();
+  };
+  // Reveal the original controls before native validation tries to focus one.
+  fields.addEventListener("invalid", () => { if (!library.hidden) show(false); }, true);
   if (open) { delete name.dataset.initialFocus; search.dataset.initialFocus = ""; }
   show(open);
   return () => original?.icon === draft.icon && original?.color === draft.color ? undefined : draft;

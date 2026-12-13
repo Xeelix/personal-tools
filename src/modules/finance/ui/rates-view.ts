@@ -1,5 +1,5 @@
 import { dateFormat, numberFormat, tf } from "../locale";
-import { setIcon } from "obsidian";
+import { setIcon, setTooltip } from "obsidian";
 import { bookPaths } from "../domain/book";
 import type { Finance } from "../finance";
 import type { LoadedBook } from "../finance";
@@ -26,7 +26,6 @@ export class RatesView {
   private readonly openQuotes = new Set<string>();
   private expanded = false;
   private month = "";
-  private settingsOpen = false;
   private checking = false;
   private message = "";
 
@@ -46,7 +45,7 @@ export class RatesView {
     check.disabled = this.checking;
     const status = panel.createEl("p", { cls: "finance-rates-status finance-muted",
       text: this.message, attr: { role: "status" } });
-    check.onclick = async () => {
+    const refresh = async () => {
       if (this.checking) return;
       this.checking = check.disabled = true;
       this.message = "";
@@ -67,28 +66,39 @@ export class RatesView {
       }
     };
 
-    const settings = actions.createEl("details", { cls: "finance-rates-settings" });
-    settings.open = this.settingsOpen;
-    settings.ontoggle = () => { if (settings.isConnected) this.settingsOpen = settings.open; };
-    const options = settings.createEl("summary", { attr: { "aria-label": tf($ => $.rates.cacheSettings), "data-rates-focus": "settings" } });
-    setIcon(options, "more-horizontal");
-    const menu = settings.createDiv("finance-popup");
-    settings.onkeydown = event => { if (event.key === "Escape") { settings.open = false; options.focus(); } };
-    settings.addEventListener("focusout", event => { if (!settings.contains(event.relatedTarget as Node | null)) settings.open = false; });
-    const label = menu.createEl("label", { cls: "finance-rates-setting" });
-    const auto = label.createEl("input", { type: "checkbox", attr: { "data-rates-focus": "auto" } });
-    auto.checked = plugin.rates.autoRates;
-    label.createSpan({ text: tf($ => $.rates.autoUpdate) });
-    auto.onchange = () => {
-      try { plugin.rates.setAutoRates(auto.checked); }
-      catch (error) {
-        auto.checked = !auto.checked;
-        status.setText(tf($ => $.rates.cacheCheckFailed, { detail: String(error) }));
-      }
+    check.onclick = () => plugin.openRatesDialog(tf($ => $.rates.checkTitle), {
+      submit: tf($ => $.rates.check),
+      render: fields => {
+        fields.createEl("p", { text: tf($ => $.rates.checkHint) });
+        fields.createEl("small", { text: tf($ => $.rates.providers) });
+      },
+      save: refresh,
+    }, check);
+    const settings = actions.createEl("button", { cls: "finance-rates-settings finance-control",
+      attr: { type: "button", "aria-label": tf($ => $.rates.cacheSettings), "data-rates-focus": "settings" } });
+    setIcon(settings, "more-horizontal");
+    setTooltip(settings, tf($ => $.rates.cacheSettings));
+    settings.onclick = () => {
+      let enabled = plugin.rates.autoRates;
+      const dialog = plugin.openRatesDialog(tf($ => $.rates.cacheSettings), {
+        submit: tf($ => $.actions.save),
+        render: fields => {
+          const label = fields.createEl("label", { cls: "finance-rates-setting" });
+          const auto = label.createEl("input", { type: "checkbox" });
+          auto.checked = enabled;
+          auto.onchange = () => { enabled = auto.checked; };
+          label.createSpan({ text: tf($ => $.rates.autoUpdate) });
+          fields.createEl("small", { text: tf($ => $.rates.providers) + " " + tf($ => $.rates.providerHint) });
+          fields.createEl("button", { attr: { type: "button" }, text: tf($ => $.rates.openRatesFile) }).onclick = () => {
+            dialog?.close();
+            void plugin.openSource(bookPaths(files).prices);
+          };
+        },
+        save: async () => {
+          if (enabled !== plugin.rates.autoRates) plugin.rates.setAutoRates(enabled);
+        },
+      }, settings);
     };
-    menu.createEl("p", { cls: "finance-muted", text: tf($ => $.rates.providerHint) });
-    menu.createEl("button", { type: "button", cls: "finance-control", text: tf($ => $.rates.openRatesFile),
-      attr: { "data-rates-focus": "file" } }).onclick = () => void plugin.openSource(bookPaths(files).prices);
     const base = panel.createDiv("finance-rate-basis");
     currencyBadge(base, "USD");
     base.createSpan({ text: tf($ => $.rates.perUsd) + " · " + dateText(today) });
@@ -122,7 +132,8 @@ export class RatesView {
       currencyBadge(toggle, unit);
       const name = toggle.createSpan();
       name.createSpan({ text: tf($ => unit === "RUB" ? $.rates.rub : unit === "TRY" ? $.rates.try : $.rates.usdt) });
-      name.createEl("small", { text: unit });
+      const source = bookQuote.used ? tf($ => $.rates.inBook) : cacheQuote.used ? tf($ => $.rates.deviceCache) : undefined;
+      name.createEl("small", { text: source ? unit + " · " + source : unit });
       const value = toggle.createSpan({ cls: "finance-rate-value", text: price?.value ?? "—" });
       const problem = bookQuote.status ?? cacheQuote.status;
       if (problem && !price) value.createEl("small", { text: problem, cls: "finance-rate-warning" });
@@ -196,7 +207,8 @@ export class RatesView {
       line.createSpan({ text: monthLabel.format(new Date(first[0] + "-01")) + " · " + first[1].join(", ") });
       const fill = line.createEl("button", { type: "button", cls: "finance-complete-rates finance-control",
         text: tf($ => $.rates.review), attr: { "data-rates-focus": "fill" } });
-      fill.onclick = () => plugin.openRatesCompletion(fill);
+      fill.onclick = () => plugin.openRatesCompletion(fill, [...requested].map(([month, units]) =>
+        monthLabel.format(new Date(month + "-01")) + " · " + units.join(", ")).join("\n"));
     } else if (!missing.length) archive.createEl("small", { text: tf($ => $.rates.allSet) });
     for (const reason of missing) archive.createEl("p", { text: reason, cls: "finance-muted" });
   }
