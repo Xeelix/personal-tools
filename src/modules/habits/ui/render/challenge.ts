@@ -2,7 +2,7 @@ import type { CardOpts } from "../../domain/types";
 import { dateParts, monthName, dateLabel, dayName, th } from "../../locale";
 import { addDays, fmt, toDate, weekStartOf } from "../../domain/dates";
 import { computeStats, freqOfWeek, isSchedDay, weekCounts } from "../../domain/stats";
-import { addMoreButton, enableHorizontalScroll, makeColorDot, stopEditorGrab } from "../controls";
+import { addMoreButton, bindGridCheck, enableHorizontalScroll, makeColorDot, stopEditorGrab } from "../controls";
 import { layoutCalendar } from "./dateFocus";
 import { renderWeekTop } from "./weekTop";
 
@@ -112,10 +112,7 @@ export function renderChallenge(parent: HTMLElement, name: string, set: Set<stri
       else if (weekHit) cell.addClass("is-rest");
       const n = Math.round((date.getTime() - startD.getTime()) / 86400000) + 1;
       cell.setAttr("aria-label", th($ => $.challenge.dayWeekdayStatus, { dayNumber: n, ...dateParts(date), weekday: dayName(date.getDay()), status: on ? th($ => $.record.done) : weekHit ? th($ => $.goals.weeklyReached) : ds > todayStr ? th($ => $.challenge.upcoming) : th($ => $.record.notLogged) }));
-      if (opts.onToggle && ds <= todayStr) {
-        cell.addClass("is-clickable");
-        cell.addEventListener("click", () => { void opts.onToggle?.(ds, !on); });
-      }
+      if (ds <= todayStr) bindGridCheck(cell, ds, opts.onToggle);
     }
   }
   enableHorizontalScroll(scroll);

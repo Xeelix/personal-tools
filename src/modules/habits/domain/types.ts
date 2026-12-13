@@ -133,7 +133,7 @@ export interface CardOpts {
   onArchive?: Cb;
   onGoals?: Cb<[number]>;
   onFoldGoals?: Cb<[boolean]>;
-  onToggle?: Cb<[DateStr, boolean]>;
+  onToggle?: ((ds: DateStr, on: boolean) => Promise<boolean>) | null;
   onSelect?: Cb<[DateStr]>;
   onValue?: Cb<[DateStr, number]>;
   onMonthGoal?: Cb<[string, number]>;

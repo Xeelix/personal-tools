@@ -5,7 +5,7 @@ import { dateParts, dateLabel, dayName, monthName, monthlyAmountGoal, th } from 
 import { addDays, fmt, monthKey, toDate, weekStartOf } from "../../domain/dates";
 import { daysLabel, fmtQty } from "../../domain/format";
 import { freqOfWeek, goalForMonth, isSchedDay, scheduleAt, weekCounts } from "../../domain/stats";
-import { cardButton, enableHorizontalScroll, makeColorDot, stopEditorGrab } from "../controls";
+import { cardButton, bindGridCheck, enableHorizontalScroll, makeColorDot, stopEditorGrab } from "../controls";
 
 export function compactGrid(card: HTMLElement, h: Habit, o: CompactOpts) {
   const { today, weekStart } = o;
@@ -58,7 +58,7 @@ export function compactGrid(card: HTMLElement, h: Habit, o: CompactOpts) {
         const on = h.set.has(ds);
         if (on) cell.addClass("is-on");
         else if (weekHit) cell.addClass("is-rest");
-        if (o.onToggle) { cell.addClass("is-clickable"); cell.addEventListener("click", () => { void o.onToggle?.(ds, !on); }); }
+        bindGridCheck(cell, ds, o.onToggle);
         cell.setAttr("aria-label", th($ => $.record.dateStatus, { ...dateParts(date), status: on ? th($ => $.record.done) : weekHit ? th($ => $.goals.weeklyReached) : th($ => $.record.notLogged) }));
       }
       if (ds === todayStr) cell.addClass("is-today");
@@ -123,7 +123,7 @@ export function compactChallengeBody(card: HTMLElement, h: Habit, o: CompactOpts
       if (ds === todayStr) cell.addClass("is-today");
       const n = Math.round((date.getTime() - startD.getTime()) / 86400000) + 1;
       cell.setAttr("aria-label", th($ => $.challenge.dayStatus, { dayNumber: n, ...dateParts(date), status: set.has(ds) ? th($ => $.record.done) : weekHit ? th($ => $.goals.weeklyReached) : ds > todayStr ? th($ => $.challenge.upcoming) : th($ => $.record.notLogged) }));
-      if (o.onToggle && ds <= todayStr) { const on = set.has(ds); cell.addClass("is-clickable"); cell.addEventListener("click", () => { void o.onToggle?.(ds, !on); }); }
+      if (ds <= todayStr) bindGridCheck(cell, ds, o.onToggle);
     }
   }
   enableHorizontalScroll(scroll);

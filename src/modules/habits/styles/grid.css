@@ -59,9 +59,7 @@
   height: var(--hg-cell);
   border-radius: 4px;
   background: var(--hg-off);
-  transition:
-    transform 0.12s ease,
-    background-color 0.2s ease;
+  transition: transform 0.12s ease;
 }
 
 .hg-col:not(.hg-labels) {

@@ -183,6 +183,22 @@ export async function verifyModules(ev, wait, today, locale, movePointer) {
     } finally { wrap.style.width = old; }
   })()`), true);
   assert.equal(await ev(readDemo), savedHabit);
+  const annual = `[...document.querySelectorAll('.workspace-leaf.mod-active .hg-scroll.is-year .hg-cell.is-today.is-clickable')].find(el => el.offsetWidth)`;
+  for (const detail of [false, true]) {
+    if (detail) await ev(`(${main}).querySelector('.hg-compact .hg-head-open').click()`);
+    await wait(annual);
+    const immediate = await ev(`(() => {
+      const cell = ${annual};
+      const color = getComputedStyle(cell).backgroundColor;
+      cell.click();
+      return [cell.classList.contains('is-on'), getComputedStyle(cell).backgroundColor !== color];
+    })()`);
+    assert.deepEqual(immediate, [detail, true], 'Year grid changes immediately');
+    await wait(`(${annual})?.matches(':not([aria-busy])') && (${annual}).classList.contains('is-on') === ${detail}`);
+    assert.equal((await ev(readDemo)).includes(`- [x] ${today}`), detail);
+  }
+  await ev(`document.querySelector('.workspace-leaf.mod-active .hg-backbtn').click()`);
+  await wait(main);
   const tab = `app.setting.openTabById('personal-tools')`;
   const panel = `app.setting.pluginTabs.find(tab => tab.id === 'personal-tools')?.containerEl`;
   const status = `${panel}?.querySelector('.personal-tools-module-status')`;

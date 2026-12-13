@@ -135,7 +135,7 @@ export class HabitView extends MarkdownRenderChild {
     if (h.kind === "check") {
       o = {
         ...common,
-        onToggle: settings.clickToToggle ? (ds: string, on: boolean) => this.plugin.run(() => this.plugin.recordCheck(h, ds, on)) : null,
+        onToggle: settings.clickToToggle ? (ds: string, on: boolean) => this.saveCheck(h, ds, on) : null,
         onSelect: h.items ? (ds: string) => { this.selDays[key] = ds; void this.render(); } : null,
       };
     } else {
@@ -152,6 +152,24 @@ export class HabitView extends MarkdownRenderChild {
     return renderHabit(wrap, h.name, h.set, o);
   }
 
+  private async saveCheck(h: Habit, ds: DateStr, on: boolean) {
+    // Coalesce overlapping writes; the active tracker need not wait for the file watcher.
+    this.revision++; // Ignore a stale refresh already reading the pre-click snapshot.
+    this.checksInFlight++;
+    this.calendar.cancelScheduled();
+    let saved = false;
+    try {
+      await this.plugin.run(async () => {
+        await this.plugin.recordCheck(h, ds, on, false);
+        saved = true;
+      });
+    } finally {
+      this.checksInFlight--;
+      if (!this.checksInFlight && this.live && this.plugin.active) void this.render();
+    }
+    return saved;
+  }
+
   todayOpts(colorOf: (h: Habit) => string, today: Date): TodayOpts {
     const settings = this.plugin.prefs;
     return {
@@ -162,23 +180,7 @@ export class HabitView extends MarkdownRenderChild {
       onPickDate: ds => new HabitDatePicker(this.plugin.app, ds, fmt(today), settings.weekStart, date => this.selectDay(date, "picker")).open(),
       collapsed: !!settings.todayCollapsed,
       onCollapse: () => { void this.plugin.run(() => this.plugin.updatePrefs({ todayCollapsed: !settings.todayCollapsed })); },
-      onCheck: async (h, ds) => {
-        // Coalesce overlapping writes; the active tracker need not wait for the file watcher.
-        this.revision++; // Ignore a stale refresh already reading the pre-click snapshot.
-        this.checksInFlight++;
-        this.calendar.cancelScheduled();
-        let saved = false;
-        try {
-          await this.plugin.run(async () => {
-            await this.plugin.recordCheck(h, ds, !h.set.has(ds), false);
-            saved = true;
-          });
-        } finally {
-          this.checksInFlight--;
-          if (!this.checksInFlight && this.live && this.plugin.active) void this.render();
-        }
-        return saved;
-      },
+      onCheck: (h, ds) => this.saveCheck(h, ds, !h.set.has(ds)),
       onItems: (h: Habit, ds: string) => this.plugin.openItems(h, ds),
       onValue: (h: Habit, ds: string) => (h.kind === "measure" ? this.plugin.askValue(h, ds, h.entries.get(ds) || 0, goalForMonth(h.monthGoals, ds.slice(0, 7))) : undefined),
     };
@@ -296,7 +298,7 @@ export class HabitView extends MarkdownRenderChild {
       onOpen: () => this.go("detail", h.key),
       onMore: (evt: MouseEvent) => this.plugin.openHabitMenu(evt, h),
       onGoals: (yr: number) => this.plugin.openGoals(h, yr),
-      onToggle: (h.kind === "check" && settings.clickToToggle) ? (ds: string, on: boolean) => this.plugin.run(() => this.plugin.recordCheck(h, ds, on)) : null,
+      onToggle: (h.kind === "check" && settings.clickToToggle) ? (ds: string, on: boolean) => this.saveCheck(h, ds, on) : null,
       onValue: h.kind === "measure" ? (ds: string, cur: number) => this.plugin.askValue(h, ds, cur, goalForMonth(h.monthGoals, ds.slice(0, 7))) : null,
       onPeriod: (evt: MouseEvent) => this.plugin.openPeriodMenu(evt, h),
       onExtend: (n: number) => this.plugin.run(() => this.plugin.extendPeriod(h, n)),

@@ -2,7 +2,7 @@ import type { CardOpts } from "../../domain/types";
 import { dateParts, monthName, dayName, th } from "../../locale";
 import { addDays, fmt, toDate, weekStartOf } from "../../domain/dates";
 import { computeStats, computeWeeklyStats, freqOfWeek, weekCounts } from "../../domain/stats";
-import { addMoreButton, enableHorizontalScroll, makeColorDot, stopEditorGrab } from "../controls";
+import { addMoreButton, bindGridCheck, enableHorizontalScroll, makeColorDot, stopEditorGrab } from "../controls";
 import { layoutCalendar } from "./dateFocus";
 import { renderChallenge } from "./challenge";
 import { renderMeasured } from "./measured";
@@ -159,10 +159,7 @@ export function renderHabit(parent: HTMLElement, name: string, set: Set<string>,
       cell.setAttr("aria-label", items?.length
         ? th($ => $.record.dateWeekdayWithItems, { ...details, items: items.join(", ") })
         : th($ => $.record.dateWeekdayStatus, details));
-      if (opts.onToggle) {
-        cell.addClass("is-clickable");
-        cell.addEventListener("click", () => { void opts.onToggle?.(ds, !on); });
-      }
+      bindGridCheck(cell, ds, opts.onToggle);
     }
   }
 

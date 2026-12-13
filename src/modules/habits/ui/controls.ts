@@ -1,6 +1,25 @@
 import { setIcon } from "obsidian";
 import { th } from "../locale";
-import type { Cb } from "../domain/types";
+import type { CardOpts, Cb } from "../domain/types";
+
+// Paint only this cell; the authoritative refresh recalculates streaks and weekly goals.
+export function bindGridCheck(cell: HTMLElement, ds: string, toggle: CardOpts["onToggle"]) {
+  if (!toggle) return;
+  cell.addClass("is-clickable");
+  cell.addEventListener("click", () => {
+    if (cell.hasAttribute("aria-busy")) return;
+    const on = cell.hasClass("is-on"), rest = cell.hasClass("is-rest");
+    cell.setAttr("aria-busy", "true");
+    cell.removeClass("is-rest");
+    cell.toggleClass("is-on", !on);
+    void toggle(ds, !on).then(saved => {
+      if (saved) return;
+      cell.toggleClass("is-on", on);
+      cell.toggleClass("is-rest", rest);
+      cell.removeAttribute("aria-busy");
+    });
+  });
+}
 
 export function iconifyNav(root: HTMLElement) {
   for (const b of root.querySelectorAll(".hg-yearbtn")) {
