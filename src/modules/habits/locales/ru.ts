@@ -18,14 +18,13 @@ const ru = {
     action: "Архивировать",
   },
   calendar: {
-    pickDate: "Выбрать дату",
+
     pickMonth: "Месяц",
     pickYear: "Год",
     pickPreviousMonth: "Предыдущий месяц",
     pickNextMonth: "Следующий месяц",
     dateWeekday: "{{day}}.{{month}} ({{weekday}})",
-    previousDay: "Предыдущий день",
-    nextDay: "Следующий день",
+
     thisWeek: "Эта неделя",
     thisMonth: "Этот месяц",
     previousYear: "Предыдущий год",
@@ -49,8 +48,7 @@ const ru = {
     yesterday: "Вчера",
     twoDaysAgo: "Позавчера",
     dateFull: "{{day}}.{{month}}.{{year}} ({{weekday}})",
-    day: "День",
-    week: "Неделя",
+
     weekRange: "{{start}} – {{end}}",
   },
   challenge: {
@@ -357,7 +355,11 @@ const ru = {
     rangeSummary: "{{from}} – {{to}} · всего: {{total}} · дней с отметкой: {{percent}}%",
   },
   today: {
-    emptyDay: "На этот день ничего не запланировано",
+    habits: "Привычки",
+    goal: "Цель",
+    progress: "{{done}} из {{total}}",
+    summary: "За неделю",
+    pickWeek: "Выбрать неделю",
     emptyWeek: "На этой неделе ничего не запланировано",
   },
   ui: {

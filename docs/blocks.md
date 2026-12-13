@@ -60,7 +60,7 @@ An empty block shows the calendar. Checking a habit updates its actual record.
 ```habit
 ```
 
-`view: today` shows a day/week switch. Use `day` or `week` for a fixed view. The `habit` filter matches exact names:
+Use `view: week` for the weekly tracker. Existing `today` and `day` blocks open the same tracker. The `habit` filter matches exact names:
 
 ```habit
 view: week

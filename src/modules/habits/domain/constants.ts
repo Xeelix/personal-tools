@@ -13,7 +13,6 @@ export const DEFAULT_SETTINGS: Prefs = {
   color: "",
   weekStart: 1, // 0 = Sunday, 1 = Monday
   todayCollapsed: false,
-  todayMode: "day",
   gridMode: "year",
   clickToToggle: true,
   routineDir: "routine",

@@ -11,7 +11,6 @@ export interface Prefs {
   color: string;
   weekStart: number;
   todayCollapsed: boolean;
-  todayMode: "day" | "week";
   gridMode: "year" | "half";
   clickToToggle: boolean;
   habitsDir: string;
@@ -158,20 +157,14 @@ export interface PeriodOpts extends CardOpts {
 export interface TodayOpts {
   colorOf: (h: Habit) => string;
   weekStart?: number;
-  mode: "day" | "week";
   selected: DateStr;
   onDate: (ds: DateStr, focus: string) => void;
   onPickDate: (ds: DateStr) => void;
   collapsed?: boolean;
   onCollapse?: Cb;
-  onMode?: Cb<["day" | "week"]>;
   onCheck: (h: Habit, ds: DateStr) => void | Promise<unknown>;
   onValue: (h: Habit, ds: DateStr) => void | Promise<unknown>;
   onItems?: Cb<[Habit, DateStr]>;
-  /** Routine name (NFC) -> color. Habits that belong to one of these show up as one chip. */
-  routines?: Map<string, string>;
-  routineOpen?: (name: string) => boolean;
-  onRoutineToggle?: Cb<[string]>;
 }
 
 /** What the summary card on the main screen needs. */

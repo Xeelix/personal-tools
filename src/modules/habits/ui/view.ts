@@ -34,7 +34,6 @@ export class HabitView extends MarkdownRenderChild {
   from: string | null = null;
   routineList: RoutineInfo[] = [];
   routineYears: Record<string, number> = {};
-  todayClosed = new Set<string>();
 
   constructor(plugin: Habits, el: HTMLElement, source: string) {
     super(el);
@@ -152,28 +151,21 @@ export class HabitView extends MarkdownRenderChild {
     return renderHabit(wrap, h.name, h.set, o);
   }
 
-  todayOpts(colorOf: (h: Habit) => string, today: Date, mode: "day" | "week", toggle: boolean): TodayOpts {
+  todayOpts(colorOf: (h: Habit) => string, today: Date): TodayOpts {
     const settings = this.plugin.prefs;
     return {
       colorOf,
       weekStart: settings.weekStart,
-      mode,
       selected: this.chosenDay ?? fmt(today),
       onDate: (ds, focus) => this.selectDay(ds, focus),
       onPickDate: ds => new HabitDatePicker(this.plugin.app, ds, fmt(today), settings.weekStart, date => this.selectDay(date, "picker")).open(),
       collapsed: !!settings.todayCollapsed,
       onCollapse: () => { void this.plugin.run(() => this.plugin.updatePrefs({ todayCollapsed: !settings.todayCollapsed })); },
-      onMode: toggle ? (m: "day" | "week") => { void this.plugin.run(() => this.plugin.updatePrefs({ todayMode: m })); } : null,
       onCheck: (h: Habit, ds: string) => this.plugin.run(() => this.plugin.recordCheck(h, ds, !h.set.has(ds))),
       onItems: (h: Habit, ds: string) => this.plugin.openItems(h, ds),
-      routines: new Map(this.routineList.map((r) => [r.name, r.color || this.opts.color || settings.color])),
-      routineOpen: (name: string) => !this.todayClosed.has(name),
-      onRoutineToggle: (name: string) => { if (this.todayClosed.has(name)) this.todayClosed.delete(name); else this.todayClosed.add(name); void this.render(); },
       onValue: (h: Habit, ds: string) => (h.kind === "measure" ? this.plugin.askValue(h, ds, h.entries.get(ds) || 0, goalForMonth(h.monthGoals, ds.slice(0, 7))) : undefined),
     };
   }
-
-  settingsMode(): "day" | "week" { return this.plugin.prefs.todayMode === "week" ? "week" : "day"; }
 
   async render() {
     const settings = this.plugin.prefs;
@@ -220,9 +212,8 @@ export class HabitView extends MarkdownRenderChild {
     const colorOf = (h: Habit) => h.color || this.opts.color || settings.color;
 
     if (this.opts.view) {
-      // An explicit day/week/today view renders only the schedule strip. Today allows changing modes.
-      const v = this.opts.view;
-      if (habits.length) renderTodayBar(wrap, habits, today, this.todayOpts(colorOf, today, v === "today" ? this.settingsMode() : v, v === "today"));
+      // Existing day and today blocks open the same weekly tracker.
+      if (habits.length) renderTodayBar(wrap, habits, today, this.todayOpts(colorOf, today));
       else wrap.createDiv({ cls: "hg-empty", text: th($ => $.dashboard.emptyActive) });
     } else if (this.opts.habits) {
       // A block selecting specific habits shows only their summary cards.
@@ -389,7 +380,7 @@ export class HabitView extends MarkdownRenderChild {
     ab.addEventListener("click", () => this.go("archive"));
     stopEditorGrab(ab);
 
-    if (habits.length) renderTodayBar(wrap, habits, today, this.todayOpts(colorOf, today, this.settingsMode(), true));
+    if (habits.length) renderTodayBar(wrap, habits, today, this.todayOpts(colorOf, today));
     else wrap.createDiv({ cls: "hg-empty", text: th($ => $.dashboard.emptyActive) });
 
     const rsStr = fmt(rangeStart), reStr = fmt(rangeEnd);

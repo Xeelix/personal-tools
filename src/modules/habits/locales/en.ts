@@ -16,14 +16,13 @@ const en = {
     action: "Archive",
   },
   calendar: {
-    pickDate: "Choose date",
+
     pickMonth: "Month",
     pickYear: "Year",
     pickPreviousMonth: "Previous month",
     pickNextMonth: "Next month",
     dateWeekday: "{{day}}.{{month}} ({{weekday}})",
-    previousDay: "Previous day",
-    nextDay: "Next day",
+
     thisWeek: "This week",
     thisMonth: "This month",
     previousYear: "Previous year",
@@ -45,8 +44,7 @@ const en = {
     yesterday: "Yesterday",
     twoDaysAgo: "2 days ago",
     dateFull: "{{day}}.{{month}}.{{year}} ({{weekday}})",
-    day: "Day",
-    week: "Week",
+
     weekRange: "{{start}} – {{end}}",
   },
   challenge: {
@@ -315,7 +313,11 @@ const en = {
     rangeSummary: "{{from}} – {{to}} · {{total}} total · logged on {{percent}}% of days",
   },
   today: {
-    emptyDay: "Nothing scheduled for this day",
+    habits: "Habits",
+    goal: "Goal",
+    progress: "{{done}} of {{total}}",
+    summary: "This week",
+    pickWeek: "Choose week",
     emptyWeek: "Nothing scheduled this week",
   },
   ui: {

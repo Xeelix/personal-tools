@@ -1,133 +1,81 @@
-/* Today strip */
 .hg-todaybar {
   border: 1px solid var(--background-modifier-border);
   border-radius: 16px;
-  padding: 14px 16px;
+  padding: 12px 16px;
   background: var(--background-primary);
-}
-
-.hg-todayhead {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 10px;
-}
-
-.hg-todaycount {
-  font-size: 0.85em;
-  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+  font-size: var(--font-ui-small);
+
+  --hg-wash: color-mix(in srgb, var(--interactive-accent) 11%, transparent);
 }
 
-.hg-todaylist {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.hg-titem {
-  --hg-on: var(--interactive-accent);
-  --hg-off: color-mix(in srgb, var(--text-normal) 8%, transparent);
-
-  display: flex;
-  align-items: stretch;
-  gap: 4px;
-}
-
-.hg-tbtn {
+.hg-todayhead, .hg-todaynav, .hg-todaycount {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: var(--hg-off);
-  cursor: pointer;
-  user-select: none;
-  font-weight: 550;
-  transition: transform 0.1s ease;
-}
-
-.hg-tcheck {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--hg-on) 70%, transparent);
-}
-
-.hg-tbtn.is-partial {
-  background: color-mix(in srgb, var(--hg-on) 25%, var(--hg-off));
-}
-
-.hg-tval {
-  font-size: 0.85em;
-  opacity: 0.8;
-  font-variant-numeric: tabular-nums;
-}
-
-.hg-tbtn:active {
-  transform: scale(0.95);
-}
-
-.hg-foot {
-  display: flex;
-  gap: 8px;
-}
-
-/* Day navigation */
-.hg-todaypage {
-  min-width: 0;
 }
 
 .hg-todaynav {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  gap: 1px;
+  min-width: 0;
 }
 
-.hg-todayempty {
-  font-size: 0.85em;
+.hg-todayhead button.hg-yearbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: auto;
+  min-height: 34px;
+  flex-shrink: 0;
+  color: var(--text-normal);
+}
+
+.hg-todayhead button.hg-pick-date {
+  width: auto;
+  min-width: 0;
+  flex-shrink: 1;
+  padding-inline: 5px;
+  gap: 4px;
+  font-weight: var(--font-semibold);
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.hg-todayhead .hg-pick-date svg {
+  width: 14px;
   color: var(--text-muted);
 }
 
-/* Day and week modes */
-.hg-todayright {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
+.hg-todayhead button.hg-date-now {
+  width: auto;
+  min-height: 29px;
+  border: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-smaller);
 }
 
-/* Collapse the today strip */
-.hg-todayfold {
-  padding: 0 8px;
+.hg-todayhead button:disabled { opacity: 0.45; }
+.hg-todayempty { display: block; padding-block: 12px; color: var(--text-muted); }
+.hg-todaycount { margin-inline-start: auto; font-size: var(--font-ui-smaller); white-space: nowrap; }
+.hg-wkcaption { display: none; }
+
+.hg-wkring {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: conic-gradient(var(--interactive-accent) var(--hg-completed), var(--background-modifier-border) 0);
+  mask: radial-gradient(transparent 46%, #000 50%);
 }
 
-.hg-todaybar.is-collapsed .hg-todaylist,
-.hg-todaybar.is-collapsed .hg-wkgrid,
-.hg-todaybar.is-collapsed .hg-todayempty {
-  display: none;
-}
-
-.hg-todaybar.is-collapsed .hg-todayhead {
-  margin-bottom: 0;
-}
-
-.hg-todaybar.is-collapsed {
-  padding-top: 10px;
-  padding-bottom: 10px;
-}
-
-.hg-tbtn.is-on {
-  background: color-mix(in srgb, var(--hg-on) 15%, var(--background-primary));
-  color: var(--hg-on);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hg-on) 38%, transparent);
-}
-
-.hg-tbtn.is-on .hg-tcheck {
-  background: var(--hg-on);
-  color: #fff;
-  box-shadow: none;
+@container habits (max-width: 565px) {
+  .hg-todaybar { padding: 10px; }
+  .hg-todayhead { gap: 4px; }
+  .hg-todaynav { flex: 1; }
+  .hg-todayhead button.hg-yearbtn:not(.hg-pick-date, .hg-date-now) { width: 26px; }
+  .hg-todayhead button.hg-pick-date { padding-inline: 2px; }
+  .hg-todayhead button.hg-date-now { padding-inline: 5px; }
+  .hg-todaycount { order: 2; width: 100%; padding-inline: 4px; }
+  .hg-wkring { width: 16px; height: 16px; }
+  .hg-wkcaption { display: block; margin-inline-end: auto; color: var(--text-muted); }
 }

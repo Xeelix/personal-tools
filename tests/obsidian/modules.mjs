@@ -99,8 +99,9 @@ export async function verifyModules(ev, wait, today, locale, movePointer) {
     const note = await app.vault.create(${JSON.stringify(note)}, '\u0060\u0060\u0060habit\\nview: today\\n\u0060\u0060\u0060\\n');
     await app.workspace.getLeaf('tab').openFile(note, {state:{mode:'preview'}});
   })()`);
-  const item = `[...document.querySelectorAll('.hg-todaypage:last-child .hg-tbtn')].find(node => node.textContent.includes('Читать'))`;
-  await wait(item);
+  const item = `document.querySelector('.hg-wkcell[data-date="${today}"]')`;
+  await wait(`document.querySelector('.hg-todaybar')`);
+  assert.equal(await ev(`!!(${item}) && !document.querySelector('.hg-todaybar .hg-tabs')`), true, 'Weekly tracker without mode switch');
   const readDemo = `app.vault.adapter.read(${JSON.stringify(demo)})`;
   await ev(`(${item}).click()`);
   await wait(`(${item})?.classList.contains('is-on')`);
@@ -112,40 +113,47 @@ export async function verifyModules(ev, wait, today, locale, movePointer) {
   await ev(`${habits}.callback()`);
   const main = `[...document.querySelectorAll('.workspace-leaf.mod-active .hg-maintop')].find(el => el.getClientRects().length)?.parentElement`;
   const picker = `(${main})?.querySelector('.hg-pick-date')`;
-  await wait(`(${main})?.querySelector('.hg-day-content[data-date="${today}"] .hg-tbtn.is-on')`);
+  await wait(`(${main})?.querySelector('.hg-wkcell[data-date="${today}"].is-on')`);
   await wait(picker);
-  assert.match(await ev(`${picker}.textContent`), /\d{2}\.\d{2}/);
+  assert.match(await ev(`${picker}.textContent`), /[0-9].*–.*[0-9]/);
   assert.equal(await ev(`document.querySelectorAll('.hg-todaypager').length`), 0);
+  const height = `(${main}).querySelector('.hg-todaybar').offsetHeight`;
+  const initialHeight = await ev(height);
   await ev(`${picker}.click()`);
   await wait(`document.querySelector('.hg-date-calendar')`);
+  assert.equal(await ev(height), initialHeight);
   await ev(`document.querySelector('.hg-date-period').click()`);
   await ev(`(() => { const year = document.querySelector('.hg-date-year'); year.value = '${older}'; year.dispatchEvent(new Event('change')); })()`);
   const chosen = `document.querySelector('.hg-date-calendar [data-date^="${older}-"]:not([disabled])')`;
   await wait(chosen);
   const date = await ev(`${chosen}.dataset.date`);
   await ev(`${chosen}.click()`);
-  await wait(`!document.querySelector('.hg-date-calendar') && document.querySelector('.hg-day-content[data-date="${date}"]')`);
+  await wait(`!document.querySelector('.hg-date-calendar') && document.querySelector('.hg-weekbody[data-date="${date}"]')`);
   await wait(`(${main})?.querySelector('.hg-cg [data-focus-day="${date}"]')`);
   assert.equal(await ev(`(() => {
     const style = getComputedStyle((${main}).querySelector('.hg-cg [data-focus-day="${date}"]'));
     return style.outlineStyle === 'solid' && parseFloat(style.outlineWidth) >= 2;
   })()`), true);
   assert.equal(await ev(readDemo), savedHabit);
+  assert.equal(await ev(`!!(${main}).querySelector('.hg-wkday.is-today, .hg-wkcell.is-todaycell, button.hg-wkday')`), false);
   await ev(`(${main}).querySelector('.hg-date-now').click()`);
-  await wait(`(${main})?.querySelector('.hg-day-content[data-date="${today}"]') && (${main})?.querySelector('.hg-cg [data-focus-day="${today}"].is-today')`);
-  await ev(`(${main}).querySelector('.hg-todayright .hg-tab:last-child').click()`);
+  await wait(`(${main})?.querySelector('.hg-weekbody[data-date="${today}"]') && (${main})?.querySelector('.hg-cg [data-focus-day="${today}"].is-today')`);
   await wait(`(${main})?.querySelector('.hg-wkgrid')`);
-  assert.match(await ev(`${picker}.textContent`), /\d{2}\.\d{2}.*\d{2}\.\d{2}/);
+  assert.match(await ev(`${picker}.textContent`), /[0-9].*–.*[0-9]/);
   assert.equal(await ev(`(() => {
     const grid = (${main}).querySelector('.hg-wkgrid');
-    const band = grid.querySelector('.hg-wkselection').getBoundingClientRect();
-    const day = grid.querySelector('[aria-pressed="true"]').getBoundingClientRect();
-    const others = grid.querySelectorAll('.hg-wkday[aria-pressed="false"], .hg-wkgoal');
-    return band.height > day.height && band.left <= day.left && band.right >= day.right &&
-      [...others].every(el => {
-        const box = el.getBoundingClientRect();
-        return box.right <= band.left || box.left >= band.right;
-      }) && !grid.querySelector('.is-date-focus');
+    const wrap = grid.closest('.hg-wrap');
+    const old = wrap.style.width;
+    try {
+      return [320, 565, 760].every(width => {
+        wrap.style.width = width + 'px';
+        const day = grid.querySelector('.hg-wkday.is-today').getBoundingClientRect();
+        const cell = grid.querySelector('.hg-wkcell.is-todaycell').getBoundingClientRect();
+        const bar = grid.closest('.hg-todaybar');
+        return Math.abs(day.left - cell.left) < 1 && cell.height >= 40 &&
+          grid.scrollWidth <= grid.clientWidth && bar.scrollWidth <= bar.clientWidth;
+      });
+    } finally { wrap.style.width = old; }
   })()`), true);
   assert.equal(await ev(readDemo), savedHabit);
   const tab = `app.setting.openTabById('personal-tools')`;

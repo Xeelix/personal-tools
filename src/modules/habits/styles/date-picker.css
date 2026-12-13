@@ -30,29 +30,48 @@
   font-size: var(--font-ui-smaller);
 }
 
-.hg-date-grid button {
-  position: relative;
+.hg-date-grid button.hg-date-week {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  place-items: center;
   min-height: 36px;
   width: 100%;
   padding: 0;
+  background: transparent;
   box-shadow: none;
   font-variant-numeric: tabular-nums;
 }
 
-.hg-date-grid button[aria-pressed="true"] {
-  border: 2px solid var(--text-normal);
-  font-weight: 700;
+.hg-date-week span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
 }
 
-.hg-date-grid button[aria-current="date"]::after {
-  content: "";
-  position: absolute;
-  bottom: 3px;
-  inset-inline-start: calc(50% - 2px);
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--interactive-accent);
+.hg-date-week .is-adjacent { color: var(--text-faint); }
+.hg-date-grid button[aria-pressed="true"] { background: color-mix(in srgb, var(--interactive-accent) 15%, transparent); }
+
+.hg-date-week span[aria-current="date"] { color: var(--text-on-accent); background: var(--interactive-accent); }
+
+.hg-date-shortcuts {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--background-modifier-border);
+  margin-top: 8px;
+  padding-top: 8px;
+}
+
+.hg-date-shortcuts button {
+  background: transparent;
+  color: var(--text-accent);
+  box-shadow: none;
+  font-size: var(--font-ui-smaller);
+  padding-inline: 5px;
 }
 
 .hg-date-grid button:focus-visible {
@@ -60,8 +79,11 @@
   outline-offset: -2px;
 }
 
+.hg-date-grid button:not(:disabled):hover { background: var(--background-modifier-hover); }
+
 @media (pointer: coarse) {
-  .hg-date-grid button,
+  .hg-date-grid button.hg-date-week,
+  .hg-date-shortcuts button,
   .hg-date-header button,
   .hg-date-header select {
     min-height: var(--pt-touch-size);

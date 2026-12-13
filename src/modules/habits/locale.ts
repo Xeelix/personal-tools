@@ -50,3 +50,13 @@ export function unitLabel(unit: string, value?: number) {
   if (unit === "km") return th($ => $.units.kilometers);
   return unit;
 }
+
+export function trackerRange(start: Date, end: Date, currentYear: number) {
+  const same = start.getMonth() === end.getMonth();
+  const locale = i18n.language.startsWith("ru") ? "ru" : "en-GB";
+  const label = (day: Date, month: boolean, year: boolean) => day.toLocaleDateString(locale, {
+    day: "numeric", month: month ? (same ? "long" : "short") : undefined, year: year ? "numeric" : undefined,
+  }).replace(/ г\.$/, "").replace(".", "");
+  const cross = start.getFullYear() !== end.getFullYear();
+  return label(start, !same, cross) + (same ? "–" : " – ") + label(end, true, cross || end.getFullYear() !== currentYear);
+}

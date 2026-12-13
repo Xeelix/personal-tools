@@ -16,7 +16,6 @@ export function normalizePrefs(saved: unknown): Prefs {
     color: typeof v.color === "string" && /^#[\da-f]{6}$/i.test(v.color) ? v.color : "",
     weekStart: v.weekStart === 0 ? 0 : 1,
     todayCollapsed: v.todayCollapsed === true,
-    todayMode: v.todayMode === "week" ? "week" : "day",
     gridMode: v.gridMode === "half" ? "half" : "year",
     clickToToggle: v.clickToToggle !== false,
     habitsDir, routineDir, archiveDir,
